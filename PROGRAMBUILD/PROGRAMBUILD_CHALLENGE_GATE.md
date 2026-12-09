@@ -230,6 +230,16 @@ result remains ineligible for activation until the actual release owner accepts
 the composed release. This adapter does not close issue113 or replace its
 merge/activation-currentness acceptance requirements.
 
+For backbone projects using merge admission, route every automated merge entry
+through the accepted adapter. Record coverage per repository and actuator.
+An alternate write-capable route counts as uncovered until its denial is proven.
+On `OWNER_CLEAR_REQUIRED`, the review owner must reconcile the evidence for
+the exact candidate and publish the appropriate structured disposition. A
+successful API read or general operator approval cannot supply that record.
+Diagnose provider access separately if the API read itself fails. Keep the
+disposition with the PR, the receipt with project Evidence, and shared policy
+and coverage gaps with PROGRAMSTART #113.
+
 
 ## 3. Gate-Part Selection
 

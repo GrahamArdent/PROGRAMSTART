@@ -515,3 +515,32 @@ def test_controller_557_withdrawal_requires_exact_original_and_new_clear():
     value["comments"][1] = withdrawal(original, original["id"] + 1, repository=repository, pr=557)
     with pytest.raises(AdmissionDenied):
         call()
+
+
+@pytest.mark.parametrize("repository", [REPO, "GrahamArdent/example-consumer"])
+def test_missing_owner_clear_routes_to_review_for_each_repository(repository, monkeypatch, capsys):
+    observed = snapshot()
+    observed["repository"]["full_name"] = repository
+    observed["pull"]["base"]["repo"]["full_name"] = repository
+    observed["comments"] = []
+    monkeypatch.setattr(adapter.GitHub, "verify_consumer", lambda self, sha: None)
+    monkeypatch.setattr(adapter.GitHub, "snapshot", lambda self, repo, pr: observed)
+    writes = []
+
+    def refuse_merge(self, path, *, method, payload):
+        writes.append((path, method, payload))
+        return {"merged": False}
+
+    monkeypatch.setattr(adapter.GitHub, "api", refuse_merge)
+    args = [repository, "7", "--expected-head", HEAD, "--methodology-sha", POLICY]
+    assert adapter.main([*args, "--merge"]) == 1
+    assert writes == []
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["reason_code"] == "OWNER_CLEAR_REQUIRED"
+    assert receipt["activation_permitted"] is False
+    observed["comments"] = [comment(payload={**record(), "repository": repository})]
+    assert adapter.main(args) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "ADMISSIBLE_SNAPSHOT_ONLY"
+    assert adapter.main([*args, "--merge"]) == 1
+    assert json.loads(capsys.readouterr().out)["status"] == "MERGE_REFUSED"
+    assert writes == [(f"repos/{repository}/pulls/7/merge", "PUT", {"sha": HEAD, "merge_method": "squash"})]

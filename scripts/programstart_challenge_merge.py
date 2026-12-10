@@ -377,7 +377,7 @@ class GitHub:
         methodology = self.api("repos/GrahamArdent/PROGRAMSTART/git/ref/heads/main")["object"]["sha"]
         reviewer = _reviewer()
         registry = self.api(f"repos/GrahamArdent/PROGRAMSTART/contents/{reviewer.CONFIG}?ref={methodology}")
-        _require(registry.get("encoding") == "base64", "reviewer registry unavailable")
+        _require(isinstance(registry, dict) and registry.get("encoding") == "base64", "reviewer registry unavailable")
         delegations = json.loads(base64.b64decode(registry["content"]), object_pairs_hook=reviewer.strict_object)
         return {
             "methodology_sha": methodology,

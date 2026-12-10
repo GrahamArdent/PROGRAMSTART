@@ -1,7 +1,7 @@
 """Bounded GitHub CLI merge admission; not an atomic release-acceptance service.
 
 Run from an accepted methodology checkout, never from the candidate checkout.
-GitHub authenticates API authors. Only the repository owner's explicit records
+GitHub authenticates API authors. Owner and explicitly delegated review records
 can supply clearance; native changes-requested reviews remain blocking.
 """
 
@@ -24,6 +24,16 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 FIELDS = {"repository", "pr", "head_sha", "methodology_sha", "scope", "result", "findings", "resolutions", "evidence_refs"}
 WITHDRAWAL_FIELDS = {"repository", "pr", "comment_id", "body_sha256", "reason", "evidence_refs"}
+
+
+def _reviewer():
+    # The accepted-base objective workflow imports GitHub without invoking
+    # merge admission. It stages only its existing policy modules.
+    if __package__:
+        from . import programstart_challenge_reviewer
+    else:
+        import programstart_challenge_reviewer
+    return programstart_challenge_reviewer
 
 
 class AdmissionDenied(ValueError):
@@ -179,6 +189,12 @@ def admit(
 
     retained: dict[str, tuple[str, str] | None] = {}
     latest: dict[str, Any] | None = None
+    delegated_clear = False
+    owner_barrier = False
+    reviewer = _reviewer()
+    config = snapshot.get("reviewer_delegations", {"schema_version": 1, "grants": []})
+    grants = reviewer.select_grants(config, snapshot["repository"], target_ref)
+    review_binding = reviewer.binding(snapshot, methodology, admitted_base=admitted_base) if grants else None
     comments = snapshot["comments"]
     _require(len({c["id"] for c in comments}) == len(comments), "duplicate API comment")
     withdrawn, barriers = _clear_withdrawals(comments, owner, repository, pr)
@@ -186,10 +202,21 @@ def admit(
         if comment["id"] in barriers:
             if barriers[comment["id"]] == head:
                 latest = None
+                owner_barrier = True
             continue
         if comment["id"] in withdrawn:
             continue
         body = comment.get("body") or ""
+        if body.startswith(reviewer.MARKER):
+            grant = next((item for item in grants if reviewer.authenticated(comment, item)), None)
+            if grant:
+                record = reviewer.read_record(comment, review_binding)
+                _require(grant["bot_id"] != pull["user"]["id"], "delegated reviewer authored the PR")
+                if record["result"] == "blocked":
+                    retained[f"github-comment:{comment['id']}"] = None
+                elif grant["active"]:
+                    delegated_clear = all(record[key] == value for key, value in review_binding.items())
+            continue
         # Login text in the body, author_association and reviewer labels confer
         # no authority. Bind both provider identity and login to the API owner.
         if not _is_owner(comment, owner):
@@ -243,9 +270,11 @@ def admit(
         all(binding == (head, methodology) for binding in retained.values()),
         "retained Challenge blockers remain unresolved for current candidate",
     )
-    if latest is None or latest["result"] != "clear":
-        raise AdmissionDenied("no authenticated exact-head CLEAR")
-    _require(latest["methodology_sha"] == methodology, "Challenge methodology changed")
+    if latest is None:
+        _require(delegated_clear and not owner_barrier, "no authenticated exact-head CLEAR")
+    else:
+        _require(latest["result"] == "clear", "no authenticated exact-head CLEAR")
+        _require(latest["methodology_sha"] == methodology, "Challenge methodology changed")
     evidence = {
         "repository": repository,
         "owner": owner,
@@ -257,6 +286,8 @@ def admit(
         "comments": comments,
         "objective_proof": snapshot["objective_proof"],
     }
+    if grants:
+        evidence["reviewer_grants"] = grants
     return hashlib.sha256(json.dumps(evidence, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -316,6 +347,16 @@ class GitHub:
             "research consumer differs from accepted methodology",
         )
 
+        reviewer = _reviewer()
+        reviewer_source = self.api(
+            f"repos/GrahamArdent/PROGRAMSTART/contents/scripts/programstart_challenge_reviewer.py?ref={methodology}"
+        )
+        _require(
+            reviewer_source.get("encoding") == "base64"
+            and base64.b64decode(reviewer_source["content"]) == Path(reviewer.__file__).read_bytes(),
+            "reviewer consumer differs from accepted methodology",
+        )
+
     def snapshot(self, repository: str, pr: int) -> dict[str, Any]:
         try:
             from .programstart_objective_proof import merge_objective_snapshot
@@ -331,8 +372,14 @@ class GitHub:
             commit = pull.get("merge_commit_sha")
             _require(isinstance(commit, str) and SHA.fullmatch(commit) is not None, "invalid merged commit identity")
             parents = [parent["sha"] for parent in self.api(f"{base}/git/commits/{commit}")["parents"]]
+        methodology = self.api("repos/GrahamArdent/PROGRAMSTART/git/ref/heads/main")["object"]["sha"]
+        reviewer = _reviewer()
+        registry = self.api(f"repos/GrahamArdent/PROGRAMSTART/contents/{reviewer.CONFIG}?ref={methodology}")
+        _require(registry.get("encoding") == "base64", "reviewer registry unavailable")
+        delegations = json.loads(base64.b64decode(registry["content"]), object_pairs_hook=reviewer.strict_object)
         return {
-            "methodology_sha": self.api("repos/GrahamArdent/PROGRAMSTART/git/ref/heads/main")["object"]["sha"],
+            "methodology_sha": methodology,
+            "reviewer_delegations": delegations,
             "repository": self.api(base),
             "pull": pull,
             "target_ref": target.get("ref"),

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from scripts import programstart_challenge_merge as adapter
+from scripts import programstart_challenge_reviewer as reviewer
 from scripts.programstart_challenge_merge import MARKER, AdmissionDenied, admit, guarded_merge
 
 REPO = "GrahamArdent/PROGRAMSTART"
@@ -397,26 +398,13 @@ def test_candidate_modified_consumer_does_not_match_accepted_source(monkeypatch)
     with pytest.raises(AdmissionDenied, match="differs from accepted"):
         github.verify_consumer(POLICY)
     remote["content"] = base64.b64encode(Path(adapter.__file__).read_bytes()).decode()
-    monkeypatch.setattr(
-        github,
-        "api",
-        lambda path: (
-            {
-                "encoding": "base64",
-                "content": base64.b64encode(
-                    Path(adapter.__file__)
-                    .with_name(
-                        "programstart_research_admission.py"
-                        if "programstart_research_admission.py" in path
-                        else "programstart_objective_proof.py"
-                    )
-                    .read_bytes()
-                ).decode(),
-            }
-            if "programstart_objective_proof.py" in path or "programstart_research_admission.py" in path
-            else remote
-        ),
-    )
+
+    def api(path):
+        filename = path.partition("?")[0].rsplit("/", 1)[1]
+        source = Path(adapter.__file__).with_name(filename).read_bytes()
+        return {"encoding": "base64", "content": base64.b64encode(source).decode()}
+
+    monkeypatch.setattr(github, "api", api)
     github.verify_consumer(POLICY)
 
 
@@ -477,6 +465,8 @@ def test_api_adapter_reads_actual_named_target_reference(monkeypatch):
             return {"object": {"sha": POLICY}}
         if path == "repos/" + REPO:
             return value["repository"]
+        if reviewer.CONFIG in path:
+            return {"encoding": "base64", "content": base64.b64encode(b'{"schema_version":1,"grants":[]}').decode()}
         if "/contents?ref=" in path:
             return []  # This legacy adapter fixture is explicitly unenrolled.
         raise AssertionError(path)

@@ -28,9 +28,9 @@ The caller must retain the JSON receipt with its existing owner evidence.
 
 ## Accepted disposition
 
-Only the repository owner's provider-authenticated numeric user ID and login
-can supply a disposition. An org-owned repository needs a separately accepted
-delegation adapter; this implementation does not infer one. Author labels,
+The repository owner's provider-authenticated numeric user ID and login
+can supply an owner disposition. The delegated reviewer described below can
+supply a scoped review disposition after a grant is adopted. Author labels,
 `author_association`, body text, URLs and arbitrary reviewer names are not
 authentication. A bare CLEAR, native approval, green tests or an unrecognized
 issuer cannot supply the required exact-head disposition.
@@ -138,3 +138,45 @@ merge/release consumers and prove the natural acceptance case.
 
 
 Target currentness uses the provider's actual `git/ref/heads/<PR base ref>` response, bound to that exact branch and included in both pre-effect digests. The PR object's `base.sha` can retain older metadata while mailbox traffic advances the branch; it is not the effect-parent authority. After merge, the actual squash parent must equal the admitted live target SHA and the live target must still be that parent or the returned merge commit. An intervening target advance denies before effect or yields MERGED_BUT_UNACCEPTED after effect. No atomic provider fence is claimed; ambiguous effects are never retried.
+
+## On-demand delegated review
+
+The shared reviewer adapter binds a protected semantic review result to the
+provider repository and owner IDs, PR number and ID, exact head, actual target
+ref and base, and accepted PROGRAMSTART revision. It uses the existing Compute
+Challenge reducer to check the cycle. A CI pass or reducer result alone cannot
+supply semantic review. A trusted worker must supply and retain the actual
+invocation, evidence, and distinct reviewer context.
+
+The accepted methodology owns `config/challenge-reviewer-delegations.json`.
+It supports one active identity per repository and target ref, with inactive
+identities retained for their historical blocks. Before registering a reviewer,
+verify the GitHub App and bot numeric identities, App installation visibility,
+target authorization and the exact least-privilege credential in its protected
+issuer. Restrict the installation to the selected repository and the credential
+to pull-request comment publication and required reads. Verify native App
+metadata on an independently fetched comment before using the grant. The first
+registry is empty, so existing consumers continue to require owner clearance.
+
+A delegated review comment is issued by the matched App and bot; it cannot come
+from the PR author. The consumer ignores untrusted issuers, refuses edited
+records, and binds positive records to all current revisions. Owner and native
+review blockers remain effective, and an owner withdrawal cannot reveal an
+older delegated positive. An authenticated delegated blocker is retained by its
+provider comment ID and can be resolved only through the existing owner
+disposition controls. Keep a disabled identity in the registry until its
+findings are reconciled. Reconcile its history before removing a grant or
+changing repository ownership. Delegation covers review publication, not merge,
+product acceptance, release, runtime adoption, or credential management.
+
+`programstart_challenge_reviewer.publish_disposition` integrates with a
+serialized, already admitted worker. Its read function must use the independent
+native adapter, and its write closure must be fixed to the one PR comment
+endpoint and the dedicated App installation. The worker supplies protected
+semantic evidence and the original sealed binding, and retains the original
+invocation across failures. The publisher rechecks target and delegation,
+submits at most once per call, and independently reconciles the matching
+native receipt. If there is no receipt after uncertainty, hold the invocation
+for reconciliation instead of retrying. A provider App identity, production
+runner and admission grants are deployment dependencies, not supplied by
+running a local test or importing this module.

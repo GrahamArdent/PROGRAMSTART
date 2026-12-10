@@ -40,6 +40,10 @@ class AdmissionDenied(ValueError):
     """Required current evidence is absent, conflicting or blocking."""
 
 
+class OwnerClearRequired(AdmissionDenied):
+    """The snapshot contains no effective owner CLEAR for the candidate."""
+
+
 def _require(condition: bool, reason: str) -> None:
     if not condition:
         raise AdmissionDenied(reason)
@@ -273,9 +277,11 @@ def admit(
         "retained Challenge blockers remain unresolved for current candidate",
     )
     if latest is None:
-        _require(delegated_clear and not owner_barrier, "no authenticated exact-head CLEAR")
+        if not delegated_clear or owner_barrier:
+            raise OwnerClearRequired("no authenticated exact-head CLEAR")
     else:
-        _require(latest["result"] == "clear", "no authenticated exact-head CLEAR")
+        if latest["result"] != "clear":
+            raise OwnerClearRequired("no authenticated exact-head CLEAR")
         _require(latest["methodology_sha"] == methodology, "Challenge methodology changed")
     evidence = {
         "repository": repository,
@@ -483,7 +489,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, sort_keys=True))
         return 0 if result["status"] == "ADMISSIBLE_SNAPSHOT_ONLY" else 1
     except (AdmissionDenied, KeyError, TypeError, OSError, subprocess.SubprocessError, ValueError) as exc:
-        print(json.dumps({"status": "BLOCKED", "reason": str(exc), "activation_permitted": False}))
+        receipt = {"status": "BLOCKED", "reason": str(exc), "activation_permitted": False}
+        if isinstance(exc, OwnerClearRequired):
+            receipt["reason_code"] = "OWNER_CLEAR_REQUIRED"
+        print(json.dumps(receipt))
         return 1
 
 

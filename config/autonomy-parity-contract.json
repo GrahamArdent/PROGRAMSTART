@@ -15,7 +15,7 @@
   "source_files": [
     {
       "path": ".github/prompts/start-programstart-project.prompt.md",
-      "sha256": "15940ad6-783b2db8-4db6f469-29dfa385-0b8bd88d-37bba178-51015684-c5b5a682",
+      "sha256": "dc62a07d-004e15ff-9e076bba-49d34968-3ac19692-9d160c2a-cc2bdc73-06a2c60f",
       "role": "primary autonomy orchestration contract"
     },
     {
@@ -35,7 +35,7 @@
     },
     {
       "path": "PROGRAMBUILD/PROGRAMBUILD_CHALLENGE_GATE.md",
-      "sha256": "221eb482-a543d855-2683296b-6cd5dc65-e939c67f-e289f01e-0820c657-146b87a3",
+      "sha256": "54c9e6df-77291bc6-7190fa04-f299e2da-7332e9ef-91cd9452-2b42a02f-dcb4daa3",
       "role": "Challenge contract"
     },
     {
@@ -3271,6 +3271,14 @@
       "required": true,
       "kind": "prompt_prose_clause",
       "section": "Research admission before dependent product work"
+    },
+    {
+      "id": "prompt.prose.070",
+      "source_path": ".github/prompts/start-programstart-project.prompt.md",
+      "anchor": "For projects that automate PR merges, apply the repository merge section of `PROGRAMBUILD/PROGRAMBUILD_CHALLENGE_GATE.md` and record which merge paths enforce it.",
+      "required": true,
+      "kind": "prompt_prose_clause",
+      "section": "Research admission before dependent product work"
     }
   ],
   "pending_methodology_deltas": [],
@@ -4725,7 +4733,8 @@
         "support.challenge.12",
         "prompt.normative.030",
         "reconciliation.control_failure_domains",
-        "reconciliation.cross_system_challenge"
+        "reconciliation.cross_system_challenge",
+        "prompt.prose.070"
       ],
       "trigger": [
         "when the covered autonomy obligation is active"

@@ -1,5 +1,6 @@
 """Merge admission observes native transport failures without performing a merge."""
 
+import base64
 import json
 from types import SimpleNamespace
 
@@ -94,6 +95,9 @@ def test_snapshot_reads_native_merge_parents_and_unenrolled_objective(monkeypatc
 
     def api(path):
         calls.append(path)
+        if "config/challenge-reviewer-delegations.json?ref=" in path:
+            raw = b'{"schema_version":1,"grants":[]}'
+            return {"encoding": "base64", "content": base64.b64encode(raw).decode()}
         if "/contents" in path:
             return []
         if path.endswith("/pulls/7"):

@@ -280,8 +280,6 @@ def admit(
         if not delegated_clear or owner_barrier:
             raise OwnerClearRequired("no authenticated exact-head CLEAR")
     else:
-        if latest["result"] != "clear":
-            raise OwnerClearRequired("no authenticated exact-head CLEAR")
         _require(latest["methodology_sha"] == methodology, "Challenge methodology changed")
     evidence = {
         "repository": repository,

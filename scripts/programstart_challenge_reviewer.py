@@ -2,20 +2,37 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import re
 import subprocess
+import tempfile
+import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 MARKER = "PROGRAMSTART_DELEGATED_CHALLENGE_V1\n"
 CONFIG = "config/challenge-reviewer-delegations.json"
 SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
-GRANT_FIELDS = {"repository", "repository_id", "owner_id", "target_ref", "app_id", "bot_id", "bot_login", "active"}
+GRANT_FIELDS = {
+    "repository",
+    "repository_id",
+    "owner_id",
+    "target_ref",
+    "app_id",
+    "bot_id",
+    "bot_login",
+    "installation_id",
+    "public_key",
+    "active",
+}
 BINDING_FIELDS = {"repository", "repository_id", "pr", "pr_id", "head_sha", "base_sha", "target_ref", "methodology_sha"}
-RECORD_FIELDS = BINDING_FIELDS | {"result", "findings", "cycle_sha256"}
+RECORD_FIELDS = BINDING_FIELDS | {"result", "findings", "cycle_sha256", "grant_sha256", "issued_at", "expires_at", "signature"}
+MAX_LIFETIME = 900
+DOMAIN = b"PROGRAMSTART_DELEGATED_CHALLENGE_V1\x00"
 
 
 def require(condition: bool, reason: str) -> None:
@@ -80,16 +97,17 @@ def select_grants(config: dict[str, Any], repo: dict[str, Any], target_ref: str)
     for grant in config["grants"]:
         require(isinstance(grant, dict) and set(grant) == GRANT_FIELDS, "reviewer grant is invalid")
         require(
-            all(positive_id(grant[key]) for key in ("repository_id", "owner_id", "app_id", "bot_id"))
+            all(positive_id(grant[key]) for key in ("repository_id", "owner_id", "app_id", "bot_id", "installation_id"))
             and all(isinstance(grant[key], str) and grant[key] for key in ("repository", "target_ref", "bot_login"))
             and grant["target_ref"].startswith("refs/heads/")
             and grant["bot_login"].endswith("[bot]")
             and grant["bot_id"] != grant["owner_id"]
-            and type(grant["active"]) is bool,
+            and type(grant["active"]) is bool
+            and len(key_bytes(grant["public_key"], "public key")) == 44,
             "reviewer grant binding is invalid",
         )
         scope = (grant["repository_id"], grant["target_ref"])
-        actor = (*scope, grant["app_id"], grant["bot_id"])
+        actor = grant_digest(grant)
         require(actor not in targets, "duplicate reviewer grant")
         targets.add(actor)
         if scope == (repo.get("id"), target_ref):
@@ -107,15 +125,78 @@ def authenticated(comment: dict[str, Any], grant: dict[str, Any]) -> bool:
     app = comment.get("performed_via_github_app") or {}
     return (
         positive_id(user.get("id"))
-        and positive_id(app.get("id"))
         and user["id"] == grant["bot_id"]
         and user.get("login") == grant["bot_login"]
         and user.get("type") == "Bot"
-        and app["id"] == grant["app_id"]
+        and (not app or (positive_id(app.get("id")) and app["id"] == grant["app_id"]))
     )
 
 
-def read_record(comment: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
+def key_bytes(value: Any, label: str) -> bytes:
+    require(isinstance(value, str) and len(value) <= 128, f"invalid reviewer {label}")
+    try:
+        return base64.b64decode(value, validate=True)
+    except ValueError as exc:
+        raise ValueError(f"invalid reviewer {label}") from exc
+
+
+def grant_digest(grant: dict[str, Any]) -> str:
+    return hashlib.sha256(encode({k: v for k, v in grant.items() if k != "active"}).encode()).hexdigest()
+
+
+def signing_bytes(record: dict[str, Any]) -> bytes:
+    return DOMAIN + encode({k: v for k, v in record.items() if k != "signature"}).encode()
+
+
+def verify_signature(record: dict[str, Any], grant: dict[str, Any]) -> None:
+    public_key = key_bytes(grant["public_key"], "public key")
+    # RFC 8410 SubjectPublicKeyInfo for an Ed25519 public key.
+    require(
+        public_key.startswith(bytes.fromhex("302a300506032b6570032100")) and len(public_key) == 44,
+        "reviewer public key is not Ed25519",
+    )
+    signature = key_bytes(record["signature"], "signature")
+    require(len(signature) == 64, "reviewer signature is not Ed25519")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        files = {"public.der": public_key, "payload": signing_bytes(record), "signature": signature}
+        for name, contents in files.items():
+            (root / name).write_bytes(contents)
+        try:
+            result = subprocess.run(
+                [
+                    "openssl",
+                    "pkeyutl",
+                    "-verify",
+                    "-rawin",
+                    "-pubin",
+                    "-keyform",
+                    "DER",
+                    "-inkey",
+                    "public.der",
+                    "-in",
+                    "payload",
+                    "-sigfile",
+                    "signature",
+                ],
+                cwd=root,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError("protected reviewer signature verifier unavailable") from exc
+        require(result.returncode == 0, "protected reviewer signature did not verify")
+
+
+def present_author(comment: dict[str, Any], grants: list[dict[str, Any]]) -> bool:
+    return any(authenticated(comment, grant) for grant in grants)
+
+
+def read_record(
+    comment: dict[str, Any], current: dict[str, Any], grants: list[dict[str, Any]]
+) -> tuple[dict[str, Any], dict[str, Any]]:
     require(
         positive_id(comment.get("id"))
         and isinstance(comment.get("created_at"), str)
@@ -152,7 +233,21 @@ def read_record(comment: dict[str, Any], current: dict[str, Any]) -> dict[str, A
         and DIGEST.fullmatch(record["cycle_sha256"]) is not None,
         "delegated review decision is invalid",
     )
-    return record
+    matching = [grant for grant in grants if grant_digest(grant) == record["grant_sha256"] and authenticated(comment, grant)]
+    require(len(matching) == 1, "signed review installation or issuer differs")
+    require(valid_lifetime(record), "signed reviewer lifetime is invalid")
+    grant = matching[0]
+    verify_signature(record, grant)
+    return record, grant
+
+
+def valid_lifetime(record: dict[str, Any]) -> bool:
+    issued, expires = record["issued_at"], record["expires_at"]
+    return type(issued) is int and type(expires) is int and 0 < expires - issued <= MAX_LIFETIME
+
+
+def current_receipt(record: dict[str, Any]) -> bool:
+    return record["issued_at"] <= time.time() < record["expires_at"]
 
 
 def prepare_disposition(
@@ -160,6 +255,7 @@ def prepare_disposition(
     protected_review: dict[str, Any],
     evaluate: Callable[[dict[str, Any]], Any],
     *,
+    sign: Callable[[bytes], bytes],
     methodology: str,
     expected: dict[str, Any],
 ) -> str:
@@ -179,9 +275,10 @@ def prepare_disposition(
     require(current == expected, "reviewed PR binding changed")
     grants = select_grants(snapshot["reviewer_delegations"], snapshot["repository"], current["target_ref"])
     grant = next((item for item in grants if item["active"]), None)
-    require(grant is not None, "no active reviewer grant")
+    if grant is None:
+        raise ValueError("no active reviewer grant")
     require(
-        set(protected_review) == {"binding", "cycle"} and protected_review["binding"] == current,
+        set(protected_review) == {"binding", "cycle", "issued_at", "expires_at"} and protected_review["binding"] == current,
         "semantic review binding changed",
     )
     cycle = protected_review["cycle"]
@@ -216,7 +313,13 @@ def prepare_disposition(
         "result": result,
         "findings": findings,
         "cycle_sha256": hashlib.sha256(encode(cycle).encode()).hexdigest(),
+        "issued_at": protected_review["issued_at"],
+        "expires_at": protected_review["expires_at"],
+        "grant_sha256": grant_digest(grant),
     }
+    require(valid_lifetime(record), "signed reviewer lifetime is invalid")
+    record["signature"] = base64.b64encode(sign(signing_bytes(record))).decode("ascii")
+    verify_signature(record, grant)
     return MARKER + encode(record)
 
 
@@ -226,6 +329,7 @@ def publish_disposition(
     protected_review: dict[str, Any],
     evaluate: Callable[[dict[str, Any]], Any],
     *,
+    sign: Callable[[bytes], bytes],
     methodology: str,
     expected: dict[str, Any],
 ) -> int:
@@ -236,7 +340,7 @@ def publish_disposition(
     must retain unmatched uncertain effects and prevent concurrent submissions.
     """
     snapshot = read()
-    text = prepare_disposition(snapshot, protected_review, evaluate, methodology=methodology, expected=expected)
+    text = prepare_disposition(snapshot, protected_review, evaluate, sign=sign, methodology=methodology, expected=expected)
     grant = next(
         grant
         for grant in select_grants(snapshot["reviewer_delegations"], snapshot["repository"], expected["target_ref"])
@@ -247,7 +351,7 @@ def publish_disposition(
         matches = [comment for comment in current["comments"] if comment.get("body") == text and authenticated(comment, grant)]
         require(len(matches) <= 1, "duplicate native review receipts")
         if matches:
-            read_record(matches[0], expected)
+            read_record(matches[0], expected, [grant])
             return matches[0]["id"]
         return None
 
@@ -265,6 +369,7 @@ def publish_disposition(
     original = receipt(before)
     if original is not None:
         return original
+    require(current_receipt(json.loads(text[len(MARKER) :])), "expired review has no original receipt")
     # Treat the writer response as advisory until the independent reader sees
     # the provider-authenticated comment with matching source and exact bytes.
     try:
@@ -272,8 +377,6 @@ def publish_disposition(
     except (OSError, ValueError, subprocess.SubprocessError):
         posted = None
     observed = receipt(read())
-    require(
-        observed is not None and (posted is None or posted.get("id") == observed),
-        "review publication unverified; reconcile original effect",
-    )
+    if observed is None or (posted is not None and posted.get("id") != observed):
+        raise ValueError("review publication unverified; reconcile original effect")
     return observed

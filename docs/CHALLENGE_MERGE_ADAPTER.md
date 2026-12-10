@@ -154,13 +154,16 @@ identities retained for their historical blocks. Before registering a reviewer,
 verify the GitHub App and bot numeric identities, App installation visibility,
 target authorization and the exact least-privilege credential in its protected
 issuer. Restrict the installation to the selected repository and the credential
-to pull-request comment publication and required reads. Verify native App
-metadata on an independently fetched comment before using the grant. The first
+to pull-request comment publication and required reads. Bind the installation ID and the protected signing worker's Ed25519 public
+key in the accepted grant. Verify provider actor and permission readback before
+using the grant; where the comment includes App metadata, it must agree. The first
 registry is empty, so existing consumers continue to require owner clearance.
 
 A delegated review comment is issued by the matched App and bot; it cannot come
-from the PR author. The consumer ignores untrusted issuers, refuses edited
-records, and binds positive records to all current revisions. Owner and native
+from the PR author. The consumer ignores untrusted issuers, requires a protected Ed25519 signature
+bound to the installation grant, refuses edited records, and binds short-lived
+positive records to all current revisions. Expiry does not discard negative
+evidence. Owner and native
 review blockers remain effective, and an owner withdrawal cannot reveal an
 older delegated positive. An authenticated delegated blocker is retained by its
 provider comment ID and can be resolved only through the existing owner
@@ -173,8 +176,10 @@ product acceptance, release, runtime adoption, or credential management.
 serialized, already admitted worker. Its read function must use the independent
 native adapter, and its write closure must be fixed to the one PR comment
 endpoint and the dedicated App installation. The worker supplies protected
-semantic evidence and the original sealed binding, and retains the original
-invocation across failures. The publisher rechecks target and delegation,
+semantic evidence, a protected signer, the original sealed binding, and the
+same issued/expiry values across recovery. Use a reviewer signing key separate
+from the GitHub App credential. The module verifies the signed receipt with
+OpenSSL Ed25519 support. The publisher rechecks target and delegation,
 submits at most once per call, and independently reconciles the matching
 native receipt. If there is no receipt after uncertainty, hold the invocation
 for reconciliation instead of retrying. A provider App identity, production

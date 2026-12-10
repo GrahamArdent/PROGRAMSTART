@@ -1,7 +1,13 @@
 from __future__ import annotations
 
+import base64
 import copy
 import json
+import subprocess
+import tempfile
+import time
+from functools import lru_cache
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -9,6 +15,26 @@ import pytest
 from scripts import programstart_challenge_merge as merge
 from scripts import programstart_challenge_reviewer as reviewer
 from tests.test_programstart_challenge_merge import HEAD, POLICY, REPO, comment, record, snapshot, withdrawal
+
+
+@lru_cache
+def fixture_keys():
+    private = subprocess.check_output(["openssl", "genpkey", "-algorithm", "ED25519"])
+    public = subprocess.check_output(["openssl", "pkey", "-pubout", "-outform", "DER"], input=private)
+    return private, base64.b64encode(public).decode()
+
+
+def fixture_sign(message):
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / "key.pem").write_bytes(fixture_keys()[0])
+        (root / "message").write_bytes(message)
+        return subprocess.check_output(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", "key.pem", "-in", "message"], cwd=root)
+
+
+def encode_signed(record):
+    record["signature"] = base64.b64encode(fixture_sign(reviewer.signing_bytes(record))).decode()
+    return reviewer.MARKER + reviewer.encode(record)
 
 
 def review_snapshot():
@@ -28,6 +54,8 @@ def review_snapshot():
                 "bot_id": 61,
                 "bot_login": "fixture-reviewer[bot]",
                 "active": True,
+                "installation_id": 62,
+                "public_key": fixture_keys()[1],
             }
         ],
     }
@@ -47,7 +75,10 @@ def native(body, number=2):
 
 def review_input(value):
     owner, name = REPO.split("/")
+    now = int(time.time())
     return {
+        "issued_at": now,
+        "expires_at": now + 300,
         "binding": reviewer.binding(value, POLICY),
         "cycle": {
             "repository": {"owner": owner, "name": name},
@@ -64,7 +95,9 @@ def evaluate(_):
 
 def issued(value):
     payload = review_input(value)
-    return reviewer.prepare_disposition(value, payload, evaluate, methodology=POLICY, expected=payload["binding"])
+    return reviewer.prepare_disposition(
+        value, payload, evaluate, sign=fixture_sign, methodology=POLICY, expected=payload["binding"]
+    )
 
 
 def admit(value):
@@ -84,7 +117,13 @@ def test_lost_ack_recovers_one_native_review_and_consumer_accepts():
     for _ in range(2):
         assert (
             reviewer.publish_disposition(
-                lambda: copy.deepcopy(value), lose_ack, payload, evaluate, methodology=POLICY, expected=payload["binding"]
+                lambda: copy.deepcopy(value),
+                lose_ack,
+                payload,
+                evaluate,
+                sign=fixture_sign,
+                methodology=POLICY,
+                expected=payload["binding"],
             )
             == 2
         )
@@ -102,7 +141,7 @@ def test_each_missing_currentness_or_provenance_binding_holds(change):
     elif change in {"head", "method"}:
         parsed = json.loads(receipt["body"][len(reviewer.MARKER) :])
         parsed["head_sha" if change == "head" else "methodology_sha"] = "e" * 40
-        receipt["body"] = reviewer.MARKER + reviewer.encode(parsed)
+        receipt["body"] = encode_signed(parsed)
     elif change == "app":
         receipt["performed_via_github_app"] = {"id": 99}
     elif change == "author":
@@ -145,6 +184,7 @@ def test_rotated_reviewer_block_survives_and_requires_owner_resolution():
         value,
         payload,
         lambda _: SimpleNamespace(status="remediation_required", unresolved_material_findings=("F1",)),
+        sign=fixture_sign,
         methodology=POLICY,
         expected=payload["binding"],
     )
@@ -179,11 +219,11 @@ def test_edited_comment_same_author_and_stale_worker_are_rejected():
     expected = copy.deepcopy(payload["binding"])
     payload["binding"]["base_sha"] = "e" * 40
     with pytest.raises(ValueError, match="semantic review binding changed"):
-        reviewer.prepare_disposition(value, payload, evaluate, methodology=POLICY, expected=expected)
+        reviewer.prepare_disposition(value, payload, evaluate, sign=fixture_sign, methodology=POLICY, expected=expected)
     payload = review_input(value)
     payload["cycle"]["rounds"][0]["reviewer"]["independence"] = "same_context"
     with pytest.raises(ValueError, match="eligible semantic"):
-        reviewer.prepare_disposition(value, payload, evaluate, methodology=POLICY, expected=expected)
+        reviewer.prepare_disposition(value, payload, evaluate, sign=fixture_sign, methodology=POLICY, expected=expected)
 
 
 def test_target_drift_before_post_denies_without_write():
@@ -198,6 +238,34 @@ def test_target_drift_before_post_denies_without_write():
             lambda _: pytest.fail("posted stale review"),
             payload,
             evaluate,
+            sign=fixture_sign,
             methodology=POLICY,
             expected=payload["binding"],
         )
+
+
+def test_native_comment_without_app_link_uses_protected_signature_and_exact_installation():
+    value = review_snapshot()
+    receipt = native(issued(value))
+    del receipt["performed_via_github_app"]
+    value["comments"] = [receipt]
+    assert admit(value)
+    value["reviewer_delegations"]["grants"][0]["installation_id"] += 1
+    with pytest.raises(ValueError, match="installation"):
+        admit(value)
+
+
+def test_copied_body_tampering_and_expired_clear_fail_closed():
+    value = review_snapshot()
+    receipt = native(issued(value))
+    value["comments"] = [receipt]
+    parsed = json.loads(receipt["body"][len(reviewer.MARKER) :])
+    parsed["cycle_sha256"] = "9" * 64
+    receipt["body"] = reviewer.MARKER + reviewer.encode(parsed)
+    with pytest.raises(ValueError, match="signature"):
+        admit(value)
+    now = int(time.time())
+    parsed.update(issued_at=now - 120, expires_at=now - 60)
+    receipt["body"] = encode_signed(parsed)
+    with pytest.raises(merge.AdmissionDenied, match="no authenticated"):
+        admit(value)

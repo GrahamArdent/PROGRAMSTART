@@ -170,7 +170,8 @@ def admit(
     target_ref = snapshot.get("target_ref")
     target_sha = snapshot.get("target_sha")
     _require(isinstance(pull["base"].get("ref"), str) and bool(pull["base"]["ref"]), "target branch unavailable")
-    _require(target_ref == "refs/heads/" + pull["base"]["ref"], "target reference mismatch")
+    if not isinstance(target_ref, str) or target_ref != "refs/heads/" + pull["base"]["ref"]:
+        raise AdmissionDenied("target reference mismatch")
     _require(isinstance(target_sha, str) and SHA.fullmatch(target_sha) is not None, "target reference SHA unavailable")
     if after_merge:
         _require(pull["state"] == "closed" and pull["merged"] is True, "merge poststate unavailable")
@@ -208,14 +209,15 @@ def admit(
             continue
         body = comment.get("body") or ""
         if body.startswith(reviewer.MARKER):
-            grant = next((item for item in grants if reviewer.authenticated(comment, item)), None)
-            if grant:
-                record = reviewer.read_record(comment, review_binding)
+            if review_binding is not None and reviewer.present_author(comment, grants):
+                record, grant = reviewer.read_record(comment, review_binding, grants)
                 _require(grant["bot_id"] != pull["user"]["id"], "delegated reviewer authored the PR")
                 if record["result"] == "blocked":
                     retained[f"github-comment:{comment['id']}"] = None
                 elif grant["active"]:
-                    delegated_clear = all(record[key] == value for key, value in review_binding.items())
+                    delegated_clear = reviewer.current_receipt(record) and all(
+                        record[key] == value for key, value in review_binding.items()
+                    )
             continue
         # Login text in the body, author_association and reviewer labels confer
         # no authority. Bind both provider identity and login to the API owner.

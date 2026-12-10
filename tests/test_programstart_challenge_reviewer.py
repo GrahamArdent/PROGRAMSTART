@@ -269,3 +269,57 @@ def test_copied_body_tampering_and_expired_clear_fail_closed():
     receipt["body"] = encode_signed(parsed)
     with pytest.raises(merge.AdmissionDenied, match="no authenticated"):
         admit(value)
+
+
+def test_malformed_public_key_and_unavailable_verifier_fail_closed(monkeypatch):
+    value = review_snapshot()
+    body = issued(value)
+    malformed = copy.deepcopy(value)
+    malformed["reviewer_delegations"]["grants"][0]["public_key"] = "not-base64!"
+    with pytest.raises(ValueError, match="invalid reviewer public key"):
+        admit(malformed)
+
+    value["comments"] = [native(body)]
+
+    def unavailable(*_args, **_kwargs):
+        raise OSError("verifier missing")
+
+    monkeypatch.setattr(reviewer.subprocess, "run", unavailable)
+    with pytest.raises(ValueError, match="signature verifier unavailable"):
+        admit(value)
+
+
+def test_fixture_only_policy_cannot_prepare_unadmitted_review():
+    value = review_snapshot()
+    payload = review_input(value)
+    value["reviewer_delegations"]["grants"] = []
+    with pytest.raises(ValueError, match="no active reviewer grant"):
+        reviewer.prepare_disposition(value, payload, evaluate, sign=fixture_sign, methodology=POLICY, expected=payload["binding"])
+
+
+@pytest.mark.parametrize(("delivered", "response_id", "valid"), [(True, 2, True), (True, 3, False), (False, 2, False)])
+def test_returned_comment_is_confirmed_against_independently_observed_receipt(delivered, response_id, valid):
+    value = review_snapshot()
+    payload = review_input(value)
+
+    def post(body):
+        if delivered:
+            value["comments"].append(native(body))
+        return {"id": response_id}
+
+    def execute():
+        return reviewer.publish_disposition(
+            lambda: copy.deepcopy(value),
+            post,
+            payload,
+            evaluate,
+            sign=fixture_sign,
+            methodology=POLICY,
+            expected=payload["binding"],
+        )
+
+    if valid:
+        assert execute() == 2
+    else:
+        with pytest.raises(ValueError, match="publication unverified"):
+            execute()

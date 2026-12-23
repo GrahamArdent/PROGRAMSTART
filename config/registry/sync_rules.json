@@ -239,7 +239,8 @@
       "authority_files": [
         "noxfile.py",
         ".vscode/tasks.json",
-        ".github/instructions/source-of-truth.instructions.md"
+        ".github/instructions/source-of-truth.instructions.md",
+        "scripts/check_publication_hooks.py"
       ],
       "dependent_files": [
         ".github/copilot-instructions.md",
@@ -247,7 +248,7 @@
       ],
       "require_authority_when_dependents_change": true,
       "require_dependents_when_authority_changes": true,
-      "description": "Nox sessions, editor tasks, and the JIT source-of-truth protocol instruction file must stay aligned. When any of the three authority files change, review the others for alignment before updating copilot-instructions.md or QUICKSTART.md."
+      "description": "Nox sessions, editor tasks, JIT instructions and pinned publication checks must stay aligned. Review the affected gate callers and update operator instructions when their behavior changes."
     },
     {
       "name": "architecture_decision_alignment",

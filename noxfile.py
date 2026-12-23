@@ -363,7 +363,7 @@ def publication_changed_files() -> list[str]:
 def gate_safe(session: nox.Session) -> None:
     """Run locked, read-only source checks; browser outcome proof stays in full CI."""
     session.run("uv", "sync", "--active", "--extra", "dev", "--frozen", external=True)
-    changed = Path(session.create_tmp()) / "publication-changed-files.txt"
+    changed = Path(session.virtualenv.location) / "publication-changed-files.txt"
     changed.write_text("\n".join(publication_changed_files()) + "\n", encoding="utf-8")
     session.run("programstart", "drift", "--changed-file-list", str(changed))
     session.run("python", "scripts/check_publication_hooks.py")

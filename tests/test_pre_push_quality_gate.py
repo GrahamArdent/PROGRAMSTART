@@ -1,8 +1,11 @@
 """Bootstrap must retain the hook it promises to install."""
 
 import json
+import os
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
@@ -67,3 +70,28 @@ def test_local_drift_includes_clean_committed_changes(tmp_path, monkeypatch):
     monkeypatch.setenv("PUBLICATION_BASE", "missing-accepted-base")
     with pytest.raises(subprocess.CalledProcessError):
         noxfile.publication_changed_files()
+
+
+def test_local_gate_does_not_relocate_external_test_temporary_directories(tmp_path, monkeypatch):
+    environment = tmp_path / "environment"
+    environment.mkdir()
+    outside = tmp_path / "external-tests"
+    outside.mkdir()
+    monkeypatch.setenv("TMPDIR", str(outside))
+    monkeypatch.setattr(noxfile, "publication_changed_files", lambda: ["committed.py"])
+    calls = []
+
+    class Session:
+        virtualenv = SimpleNamespace(location=str(environment))
+
+        def create_tmp(self):
+            raise AssertionError("Nox create_tmp changes TMPDIR and must not be used for this file")
+
+        def run(self, *args, **kwargs):
+            calls.append(args)
+
+    noxfile.gate_safe(cast(Any, Session()))
+    assert os.environ["TMPDIR"] == str(outside)
+    changed = environment / "publication-changed-files.txt"
+    assert changed.read_text() == "committed.py\n"
+    assert ("programstart", "drift", "--changed-file-list", str(changed)) in calls

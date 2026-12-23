@@ -16,7 +16,7 @@
     "config/operation-receipts.json": "e6a45944-0dfcdd1a-2ec44a39-ac81d9ed-ce775c21-060130ca-1785763e-351d89c6",
     "config/registry/sync_rules.json": "fafa84de-a68ce408-c669da6c-14121a0b-a715c85d-d316ca34-89ec62fe-da2e3a8e",
     "config/registry/workspace.json": "8befa2fb-57398220-ff626e63-e2ef7bd6-a7e40337-d1a8cd6b-deb2bf9d-d6baba46",
-    "docs/acceptance/observations/2026-12-22-operation-receipt-enforcement.md": "52b7e045-5e87cc1b-042b113d-85e0c349-7f4d5ab6-8ef16b38-b5afa688-ab8e302b",
+    "docs/acceptance/observations/2026-12-22-operation-receipt-enforcement.md": "3c18875b-6d8540ed-6535afb4-fc4c1e91-112099d6-f1981ad7-5a1267a0-a82e76db",
     "docs/decisions/0029-require-durable-operation-receipts-before-effects.md": "bafa371d-e9610a96-833e35da-f54e4a8d-976cd475-34cd684a-17dd27c4-a91df0f0",
     "docs/decisions/README.md": "b3469f34-c2b916cf-d6346a31-c9a1ad2f-a5ee7f5b-0ea6f08d-94b64c73-7c45e382",
     "pyproject.toml": "1b2d72da-0bd49fe0-7a2a7a99-62a9e8f7-58a0baf4-e246a3a0-72ab06a8-e3419e6c",
@@ -28,7 +28,7 @@
     "scripts/programstart_validate.py": "ce3092da-80473e31-753a7a99-a04c8b3c-70763616-78c17ee0-c3cf03da-424374e3",
     "scripts/programstart_validate_core.py": "3868a5b1-7fd019d8-cc13fe6a-d4b4feec-7d457129-0fc8982c-d125591d-bc57b6f9",
     "templates/github-workflows/full-ci-gate.yml": "0c0e2f21-b0004152-7944450a-436d47fe-5492cd64-86639326-ff297105-36993105",
-    "templates/github-workflows/process-guardrails.yml": "06857095-82ebc325-e4462600-b45544e0-72435164-451d9bbb-adbdd414-caed2a0c",
+    "templates/github-workflows/process-guardrails.yml": "139ed27a-2f37f4a9-5748b0b3-d077ae73-8ca056c4-363c301a-a9bab671-78d0ba4f",
     "tests/conftest.py": "fea2fb7c-6582d1ad-fc5e2728-8027922c-9903ad32-15c876af-17471256-36595224",
     "tests/test_programstart_operation_receipts.py": "240693c3-2a951400-77370b1a-e40a9d0a-7675c487-ca53e5ac-d07287e2-1bd4da47",
     "tests/test_programstart_validate_stage_gates.py": "19126c9b-3acb92c7-2a2355ac-336c72d2-d228878a-f59beb42-5886e863-c9746b1b"
@@ -45,7 +45,8 @@
     "final_native_test_count": "3197 passed, 2 skipped",
     "final_tests_result_ref": "tests-final-result.json returncode0",
     "late_data_and_runner_checks": "Runner/config/hash-metadata corrections passed focused pre-commit,19 workflow/discovery tests, full validate and drift; original failures retained.",
-    "source_digest_negative_control": "Different bytes differ from the named digest; not authentication or semantic acceptance."
+    "source_digest_negative_control": "Different bytes differ from the named digest; not authentication or semantic acceptance.",
+    "optional_source_correction": "Native missing USERJOURNEY error retained in Audio; template now selects supported attachment mode by source availability.19 focused tests and YAML hooks passed."
   },
   "logs": {
     "tests-final-complete.log": {

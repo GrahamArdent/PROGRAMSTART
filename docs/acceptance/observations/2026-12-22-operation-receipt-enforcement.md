@@ -49,3 +49,5 @@ Manually checked10/10 scoped groups: user objective/authorization; owner/protoco
 
 ## Publication environment correction
 Native CI logs showed the pinned Playwright browser installer rejects ubuntu26.04-x64 after ubuntu-latest advanced. Pin the existing PR/manual validation workflows and two generated validation/browser templates to supported ubuntu-24.04; retain every job and test. Linux local smoke used the documented Playwright host-platform override and actually passed. This changes runner placement, not gate strength, billing or any production host. Real hosted results remain separate acceptance evidence.
+
+The inherited compatibility smoke also assumed USERJOURNEY exists in every generated project. Native Audio CI retained FileNotFoundError for that absent optional source. The template now selects attachment when the source exists and the supported no-attachment path otherwise; the same web factory dry-run remains exercised.

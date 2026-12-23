@@ -846,3 +846,6 @@ This operating model is working when an operator or agent can answer these quick
 - Where will any durable decision be recorded?
 
 If answering those questions requires loading the whole repository, scanning every stored idea, invoking every gate, interpreting several competing plans, or asking the operator to restate already-derivable methodology, the planning system needs simplification.
+
+### Durable effect evidence at execution boundaries
+Apply PROGRAMBUILD_CANONICAL.md's durable-operation receipt rule. Reuse the project's native receipts; do not create a new logging service. For factory operations the reusable adapter stores operation-receipt.json under the existing owner requests directory, with atomic replacement, file fsync, POSIX directory fsync and a cooperating-writer lock. DISPATCHED/UNKNOWN after interruption requires original-result recovery. Keep read-only recovery independent of effect admission. Coverage must name uninstrumented direct tools and host approval internals; those are not silently certified by a stage gate. No paid provider tests are required.

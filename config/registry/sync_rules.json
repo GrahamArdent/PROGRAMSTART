@@ -304,6 +304,26 @@
       "require_authority_when_dependents_change": true,
       "require_dependents_when_authority_changes": true,
       "description": "The process registry schema and composed registry manifest are the authority for registry structure. Schema enforcement code, tests, and hook wiring must stay aligned with them."
+    },
+    {
+      "name": "durable_operation_receipts",
+      "system": "cross",
+      "authority_files": [
+        "PROGRAMBUILD/PROGRAMBUILD_CANONICAL.md",
+        "docs/decisions/0029-require-durable-operation-receipts-before-effects.md"
+      ],
+      "dependent_files": [
+        "scripts/programstart_operation_receipts.py",
+        "scripts/programstart_create.py",
+        "scripts/programstart_bootstrap.py",
+        "scripts/programstart_validate_core.py",
+        "scripts/programstart_log.py",
+        "tests/test_programstart_operation_receipts.py",
+        "config/operation-receipts.json"
+      ],
+      "require_authority_when_dependents_change": true,
+      "require_dependents_when_authority_changes": false,
+      "description": "Preserve pre-effect receipt enforcement and original-result recovery across factory and generated-project gates."
     }
   ]
 }

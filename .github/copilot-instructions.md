@@ -111,3 +111,9 @@ Foreign repository mutations require current authorization for the exact reposit
 An agent should quickly answer: what is authoritative, what is happening now, what context is needed, what evidence remains valid, what changed enough to verify, and what proves this slice is done.
 
 If answering those requires reading the whole repo or interpreting competing plans, simplify before adding more process.
+
+## Mandatory durable operation receipts
+
+Apply PROGRAMBUILD_CANONICAL.md's durable-operation rule and ADR-0029 for every new program, irrespective of variant or creation transport. Reuse the responsible owner's native receipt system. Before a consequential dispatch, require a durable original operation/input binding; logging failure blocks that guarded effect. Preserve pre-execution rejection separately from UNKNOWN and recover the original before retry. Do not classify RETURNED as verified business acceptance.
+
+Bootstrap supplies config/operation-receipts.json; complete the actual adapter and failure/recovery test inventory before scaffold completion, implementation entry or release. The existing stage validator enforces these declarations; actual dispatchers and behavioral tests enforce runtime behavior. Direct tools, third-party approval internals and legacy installed pins remain uncovered unless explicitly instrumented. Do not claim a Markdown rule changes their behavior or that a source merge deploys them.

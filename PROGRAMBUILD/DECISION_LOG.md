@@ -51,6 +51,8 @@ Authority: Canonical for project decision history
 | DEC-024 | 2026-11-12 | inputs_and_mode_selection | Clarify DEC-004 factual precedence: validated behavior resolves descriptive conflicts, but cannot grant permission, scope or privilege; unauthorized working behavior remains a defect under CANONICAL rule 1 | ACTIVE | — | Solo operator | docs/decisions/0027-separate-observed-behavior-from-permission.md |
 | DEC-025 | 2026-11-12 | inputs_and_mode_selection | Distinguish authorized bounded cross-owner dependency reads from exact-target foreign mutations; keep native admission and continue independent work across a scoped gate | ACTIVE | — | Solo operator | docs/decisions/0028-bound-dependency-reads-without-granting-foreign-mutations.md |
 
+| DEC-027 | 2026-12-22 | implementation_loop | Require durable operation receipts before factory effects and mandatory tested receipt-route coverage at new-project gates | ACTIVE | — | Graham Hill | docs/decisions/0029-require-durable-operation-receipts-before-effects.md |
+
 ## Decision Details
 
 ### DEC-001

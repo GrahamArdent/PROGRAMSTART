@@ -13,9 +13,11 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 
 try:
     from .programstart_common import generated_outputs_root, load_registry, workspace_path
+    from .programstart_operation_receipts import run_effect
     from .programstart_recommend import ProjectRecommendation
     from .programstart_starter_scaffold import StarterScaffoldPlan
 except ImportError:
+    from programstart_operation_receipts import run_effect
     from programstart_recommend import ProjectRecommendation
     from programstart_starter_scaffold import StarterScaffoldPlan
 
@@ -464,7 +466,35 @@ def provision_requested_services(
     neon_org_id: str,
     neon_region: str,
     neon_pg_version: int,
+    receipt_root: Path | None = None,
 ) -> list[dict[str, object]]:
+    def invoke(provider: str, inputs: dict[str, object]) -> dict[str, object]:
+        functions = {
+            "supabase": provision_supabase_project,
+            "vercel": provision_vercel_project,
+            "neon": provision_neon_project,
+        }
+
+        def effect() -> dict[str, object]:
+            return functions[provider](**inputs)
+
+        def native_reference(result: dict[str, object]) -> str:
+            env = mapping_value(result.get("env"))
+            identifiers = {
+                key: value
+                for key, value in env.items()
+                if key in {"SUPABASE_PROJECT_REF", "VERCEL_PROJECT_ID", "NEON_PROJECT_ID", "NEON_BRANCH_ID"}
+                and isinstance(value, str)
+                and re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", value)
+            }
+            return provider + ":native-identifiers:" + json.dumps(identifiers, sort_keys=True)
+
+        if receipt_root is None:
+            return effect()
+        return run_effect(
+            receipt_root, "provision-" + provider, {"project": project_name, **inputs}, effect, native_ref=native_reference
+        )
+
     results: list[dict[str, object]] = []
     for service_name in services:
         normalized = service_name.strip().lower()
@@ -474,31 +504,28 @@ def provision_requested_services(
                 raise RuntimeError("Supabase provisioning requires --supabase-org-id or SUPABASE_ORGANIZATION_ID.")
             region = supabase_region or os.environ.get("SUPABASE_REGION", "us-east-1").strip() or "us-east-1"
             results.append(
-                provision_supabase_project(
-                    project_name=project_name,
-                    organization_id=organization_id,
-                    region=region,
-                    plan=supabase_plan,
+                invoke(
+                    "supabase",
+                    {"project_name": project_name, "organization_id": organization_id, "region": region, "plan": supabase_plan},
                 )
             )
             continue
         if normalized == "vercel":
             results.append(
-                provision_vercel_project(
-                    project_name=project_name,
-                    team_id=vercel_team_id,
-                    team_slug=vercel_team_slug,
-                )
+                invoke("vercel", {"project_name": project_name, "team_id": vercel_team_id, "team_slug": vercel_team_slug})
             )
             continue
         if normalized == "neon":
             organization_id = neon_org_id or os.environ.get("NEON_ORG_ID", "").strip()
             results.append(
-                provision_neon_project(
-                    project_name=project_name,
-                    organization_id=organization_id,
-                    region=neon_region,
-                    pg_version=neon_pg_version,
+                invoke(
+                    "neon",
+                    {
+                        "project_name": project_name,
+                        "organization_id": organization_id,
+                        "region": neon_region,
+                        "pg_version": neon_pg_version,
+                    },
                 )
             )
             continue

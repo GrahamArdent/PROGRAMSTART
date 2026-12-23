@@ -553,9 +553,17 @@ def validate_test_strategy_complete(_registry: dict) -> list[str]:
     return problems
 
 
+def receipt_coverage_problems() -> list[str]:
+    try:
+        from .programstart_operation_receipts import coverage_problems
+    except ImportError:
+        from programstart_operation_receipts import coverage_problems
+    return coverage_problems(workspace_path("."))
+
+
 def validate_scaffold_complete(_registry: dict) -> list[str]:
     """Check scaffold outputs: project config file and CI directory present."""
-    problems: list[str] = []
+    problems: list[str] = receipt_coverage_problems()
 
     # Check for a project configuration file (pyproject.toml, package.json, or Cargo.toml)
     config_candidates = [
@@ -588,7 +596,7 @@ def validate_scaffold_complete(_registry: dict) -> list[str]:
 
 def validate_implementation_entry_criteria(registry: dict) -> list[str]:
     """Check that all Stage 7 prerequisites are satisfied."""
-    problems: list[str] = []
+    problems: list[str] = receipt_coverage_problems()
     problems.extend(validate_architecture_contracts(registry))
     problems.extend(validate_test_strategy_complete(registry))
     problems.extend(validate_risk_spikes(registry))
@@ -604,7 +612,7 @@ def validate_implementation_entry_criteria(registry: dict) -> list[str]:
 
 def validate_release_ready(_registry: dict) -> list[str]:
     """Check RELEASE_READINESS.md exists and has a go/no-go decision."""
-    problems: list[str] = []
+    problems: list[str] = receipt_coverage_problems()
 
     rr_path = workspace_path("PROGRAMBUILD/RELEASE_READINESS.md")
     if not rr_path.exists():

@@ -231,3 +231,8 @@ Missing/mismatched required bytes or unresolved referenced packets refuse the
 dependent interpretation. Hash integrity is not read permission. Source behavior
 and per-installation qualification remain separate; see
 `scripts/programstart_required_context.py` and the bounded P1 source evidence.
+
+## Durable operation receipts
+Owner-directed requirement, December22,2026. Every new PROGRAMSTART project MUST inventory consequential effect routes and bind them to a durable receipt adapter plus failure/recovery tests before scaffold completion, implementation entry or release. Persist original operation/input identity before dispatch. Missing receipts MUST prevent dispatch. After possible submission, missing/failed delivery is UNKNOWN until original-result reconciliation; never infer absence or replay. Preserve delayed approval/provider IDs and exact sanitized evidence in the owning record. RETURNED is transport/call completion, not verified business success. Existing projects retain original receipts and owner custody; migrate only through their own qualified adapters. Template generation and stage checks enforce declared coverage, not interception of arbitrary tools or third-party approval internals. The runtime adapter owns actual refusal, tests own behavioral proof, and release owner owns operational acceptance.
+
+Recover a PROGRAMSTART factory receipt with the existing command: `programstart log --receipt ORIGINAL_ID --input-digest ORIGINAL_SHA256` from its owner workspace. This is read-only and never retries the operation. A changed digest fails closed; an unavailable original remains unresolved.

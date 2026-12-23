@@ -40,6 +40,8 @@ Legacy pre-register ADRs: `0001`-`0003` predate the current [the project decisio
 | [0027](0027-separate-observed-behavior-from-permission.md) | Separate Observed Behavior from Permission | accepted | 2026-11-12 |
 | [0028](0028-bound-dependency-reads-without-granting-foreign-mutations.md) | Bound Dependency Reads Without Granting Foreign Mutations | accepted | 2026-11-12 |
 
+| [0029](0029-require-durable-operation-receipts-before-effects.md) | Require Durable Operation Receipts Before Effects | accepted | 2026-12-22 |
+
 ## Rules
 
 - ADRs are append-only. To supersede a decision, create a new ADR with an incremented number and update the old record's `status` to `superseded by ADR-NNNN`.

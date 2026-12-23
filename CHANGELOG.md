@@ -141,3 +141,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bootstrap script for generating new planning packages.
 - HTTP dashboard server with API and browser smoke tests.
 - CI pipeline with Windows/Linux matrix.
+
+### 2026-12-22 — repair pre-push delivery
+- Ship the declared pre-push hook in generated projects and reject missing, stale,
+  non-executable or foreign hooks instead of reporting false installation success.
+- Bind normal publication validation to clean pushed HEAD before and after checks.

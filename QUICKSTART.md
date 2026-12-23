@@ -340,3 +340,15 @@ uv run --extra dev pyright
 **Narrow while executing. Widen while converging. Investigate only uncertainty that can change a decision. Preserve one authority chain.**
 
 If the process makes you read, write, research, or rerun more than is needed to answer “what matters now and how do we prove it?”, simplify it.
+
+
+### Local publication gate scope
+Install and verify the actual effective hook with
+uv run python scripts/install_hooks.py and its --check option.
+The hook requires clean pushed HEAD before and after validation. The local
+gate_safe session uses one locked environment, pinned hygiene checks without
+source mutation, complete source tests with explicit helper import paths,
+metadata validation and strict docs build. Browser outcome proof remains in the
+independent full CI/smoke workflows on supported runners; local success does not
+certify browser, release or product acceptance. API/connector writes still bypass
+Git hooks and require explicit candidate validation under the existing contract.

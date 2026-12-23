@@ -128,6 +128,7 @@
       "scripts/lint_prompts.py",
       "scripts/check_process_registry_schema.py",
       "scripts/install_hooks.py",
+      "scripts/hooks/pre-push",
       "scripts/programstart_repo_clean_check.py",
       "scripts/programstart_status.py",
       "scripts/programstart_step_guide.py",
@@ -428,7 +429,9 @@
       "scripts/programstart_operation_receipts.py",
       "tests/test_programstart_operation_receipts.py",
       "config/operation-receipts.json",
-      "docs/decisions/0029-require-durable-operation-receipts-before-effects.md"
+      "docs/decisions/0029-require-durable-operation-receipts-before-effects.md",
+      "scripts/check_publication_hooks.py",
+      "tests/test_check_publication_hooks.py"
     ],
     "userjourney_bootstrap_assets": [
       "tests/test_programstart_dashboard_userjourney.py",

@@ -1,219 +1,240 @@
-"""Tests for scripts/install_hooks.py (Phase F-3 — git hook installation)."""
+"""Real Git publication and installation failure/recovery tests."""
 
 from __future__ import annotations
 
-import sys
+import os
+import runpy
+import shutil
+import subprocess
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from scripts import install_hooks as module
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from scripts.install_hooks import (
-    _HOOK_NAMES,
-    HOOKS_SOURCE_DIR,
-    check_hooks,
-    install_hooks,
-    main,
-    uninstall_hooks,
-)
-
-
-def test_hook_source_files_exist() -> None:
-    """All declared hook names must have source files in scripts/hooks/."""
-    for name in _HOOK_NAMES:
-        source = HOOKS_SOURCE_DIR / name
-        assert source.exists(), f"Hook source missing: {source}"
-
-
-def test_install_hooks_creates_hook_file(tmp_path: Path, monkeypatch) -> None:
-    """install_hooks() copies the hook source to the git hooks directory."""
-    import scripts.install_hooks as install_hooks_mod
-
-    fake_git_hooks = tmp_path / ".git" / "hooks"
-    fake_git_hooks.mkdir(parents=True)
-    monkeypatch.setattr(install_hooks_mod, "GIT_HOOKS_DIR", fake_git_hooks)
-
-    result = install_hooks()
-
-    assert result == 0
-    for name in _HOOK_NAMES:
-        assert (fake_git_hooks / name).exists(), f"Hook not installed: {name}"
-
-
-def test_install_hooks_dry_run_does_not_create_file(tmp_path: Path, monkeypatch, capsys) -> None:
-    """install_hooks(dry_run=True) prints action but does not create files."""
-    import scripts.install_hooks as install_hooks_mod
-
-    fake_git_hooks = tmp_path / ".git" / "hooks"
-    fake_git_hooks.mkdir(parents=True)
-    monkeypatch.setattr(install_hooks_mod, "GIT_HOOKS_DIR", fake_git_hooks)
-
-    result = install_hooks(dry_run=True)
-
-    assert result == 0
-    for name in _HOOK_NAMES:
-        assert not (fake_git_hooks / name).exists(), f"Dry-run should not create: {name}"
-    out = capsys.readouterr().out
-    assert "dry-run" in out.lower()
-
-
-def test_uninstall_hooks_removes_hook_file(tmp_path: Path, monkeypatch) -> None:
-    """uninstall_hooks() removes previously installed hooks."""
-    import scripts.install_hooks as install_hooks_mod
-
-    fake_git_hooks = tmp_path / ".git" / "hooks"
-    fake_git_hooks.mkdir(parents=True)
-    monkeypatch.setattr(install_hooks_mod, "GIT_HOOKS_DIR", fake_git_hooks)
-
-    # Pre-create the hook
-    for name in _HOOK_NAMES:
-        (fake_git_hooks / name).write_text("#!/bin/sh\n", encoding="utf-8")
-
-    result = uninstall_hooks()
-
-    assert result == 0
-    for name in _HOOK_NAMES:
-        assert not (fake_git_hooks / name).exists()
-
-
-def test_check_hooks_returns_1_when_not_installed(tmp_path: Path, monkeypatch, capsys) -> None:
-    """check_hooks() returns 1 when hooks are missing."""
-    import scripts.install_hooks as install_hooks_mod
-
-    fake_git_hooks = tmp_path / ".git" / "hooks"
-    fake_git_hooks.mkdir(parents=True)
-    monkeypatch.setattr(install_hooks_mod, "GIT_HOOKS_DIR", fake_git_hooks)
-
-    result = check_hooks()
-
-    assert result == 1
-
-
-def test_check_hooks_returns_0_when_installed(tmp_path: Path, monkeypatch) -> None:
-    """check_hooks() returns 0 when all hooks are present."""
-    import scripts.install_hooks as install_hooks_mod
-
-    fake_git_hooks = tmp_path / ".git" / "hooks"
-    fake_git_hooks.mkdir(parents=True)
-    for name in _HOOK_NAMES:
-        (fake_git_hooks / name).write_text("#!/bin/sh\n", encoding="utf-8")
-    monkeypatch.setattr(install_hooks_mod, "GIT_HOOKS_DIR", fake_git_hooks)
-
-    result = check_hooks()
-
-    assert result == 0
-
-
-def test_install_hooks_missing_git_hooks_dir(tmp_path: Path, monkeypatch, capsys) -> None:
-    """install_hooks() returns 1 when .git/hooks does not exist."""
-    import scripts.install_hooks as install_hooks_mod
-
-    monkeypatch.setattr(install_hooks_mod, "GIT_HOOKS_DIR", tmp_path / "_no_such_dir")
-
-    result = install_hooks()
-
-    assert result == 1
-    assert "ERROR" in capsys.readouterr().err
-
-
-def test_main_install_creates_hooks(tmp_path: Path, monkeypatch) -> None:
-    """main() with no flags installs hooks."""
-    import scripts.install_hooks as install_hooks_mod
-
-    fake_git_hooks = tmp_path / ".git" / "hooks"
-    fake_git_hooks.mkdir(parents=True)
-    monkeypatch.setattr(install_hooks_mod, "GIT_HOOKS_DIR", fake_git_hooks)
-
-    result = main([])
-
-    assert result == 0
-    for name in _HOOK_NAMES:
-        assert (fake_git_hooks / name).exists()
-
-
-def test_main_uninstall_removes_hooks(tmp_path: Path, monkeypatch) -> None:
-    """main(--uninstall) removes hooks."""
-    import scripts.install_hooks as install_hooks_mod
-
-    fake_git_hooks = tmp_path / ".git" / "hooks"
-    fake_git_hooks.mkdir(parents=True)
-    for name in _HOOK_NAMES:
-        (fake_git_hooks / name).write_text("#!/bin/sh\n", encoding="utf-8")
-    monkeypatch.setattr(install_hooks_mod, "GIT_HOOKS_DIR", fake_git_hooks)
-
-    result = main(["--uninstall"])
-
-    assert result == 0
-    for name in _HOOK_NAMES:
-        assert not (fake_git_hooks / name).exists()
-
-
-def test_main_check_dispatches(tmp_path: Path, monkeypatch, capsys) -> None:
-    """main(--check) dispatches to check_hooks."""
-    import scripts.install_hooks as install_hooks_mod
-
-    fake_git_hooks = tmp_path / ".git" / "hooks"
-    fake_git_hooks.mkdir(parents=True)
-    monkeypatch.setattr(install_hooks_mod, "GIT_HOOKS_DIR", fake_git_hooks)
-
-    result = main(["--check"])
-    assert result == 1
-    assert "not installed" in capsys.readouterr().err.lower()
-
-
-def test_install_hooks_warns_when_source_missing(tmp_path: Path, monkeypatch, capsys) -> None:
-    """Hook source file missing → prints warning and continues."""
-    import scripts.install_hooks as install_hooks_mod
-
-    fake_git_hooks = tmp_path / ".git" / "hooks"
-    fake_git_hooks.mkdir(parents=True)
-    monkeypatch.setattr(install_hooks_mod, "GIT_HOOKS_DIR", fake_git_hooks)
-    monkeypatch.setattr(install_hooks_mod, "HOOKS_SOURCE_DIR", tmp_path / "no-hooks")
-
-    result = install_hooks()
-    assert result == 0
-    assert "WARNING" in capsys.readouterr().err
-
-
-def test_uninstall_hooks_dry_run(tmp_path: Path, monkeypatch, capsys) -> None:
-    """uninstall_hooks(dry_run=True) prints but does not remove."""
-    import scripts.install_hooks as install_hooks_mod
-
-    fake_git_hooks = tmp_path / ".git" / "hooks"
-    fake_git_hooks.mkdir(parents=True)
-    for name in _HOOK_NAMES:
-        (fake_git_hooks / name).write_text("#!/bin/sh\n", encoding="utf-8")
-    monkeypatch.setattr(install_hooks_mod, "GIT_HOOKS_DIR", fake_git_hooks)
-
-    result = uninstall_hooks(dry_run=True)
-    assert result == 0
-    for name in _HOOK_NAMES:
-        assert (fake_git_hooks / name).exists(), "Dry run should not remove hook"
-    assert "dry-run" in capsys.readouterr().out.lower()
-
-
-def test_make_executable_on_non_windows(tmp_path: Path, monkeypatch) -> None:
-    """_make_executable calls chmod with execute bits on non-Windows."""
-    import stat
-
-    import scripts.install_hooks as install_hooks_mod
-
-    hook_file = tmp_path / "my-hook"
-    hook_file.write_text("#!/bin/sh\n", encoding="utf-8")
-    monkeypatch.setattr(install_hooks_mod.sys, "platform", "linux")
-
-    chmod_calls: list[int] = []
-
-    class FakeStat:
-        st_mode = 0o100644
-
-    monkeypatch.setattr(type(hook_file), "stat", lambda self: FakeStat())
-    monkeypatch.setattr(type(hook_file), "chmod", lambda self, m: chmod_calls.append(m))
-
-    install_hooks_mod._make_executable(hook_file)
-
-    assert len(chmod_calls) == 1
-    assert chmod_calls[0] & stat.S_IXUSR
-    assert chmod_calls[0] & stat.S_IXGRP
-    assert chmod_calls[0] & stat.S_IXOTH
+HOOK = ROOT / "scripts/hooks/pre-push"
+
+
+def git(repo, *args, **kwargs):
+    return subprocess.run(["git", "-C", str(repo), *args], text=True, capture_output=True, **kwargs)
+
+
+@pytest.fixture
+def repository(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    assert git(repo, "init", "-b", "feature/test").returncode == 0
+    git(repo, "config", "user.name", "CI fixture")
+    git(repo, "config", "user.email", "ci@example.invalid")
+    (repo / "candidate.txt").write_text("good\n")
+    git(repo, "add", ".")
+    assert git(repo, "commit", "-m", "test: fixture").returncode == 0
+    return repo
+
+
+@pytest.fixture
+def installer(repository, monkeypatch):
+    source = repository / "scripts/hooks"
+    source.mkdir(parents=True)
+    shutil.copyfile(HOOK, source / "pre-push")
+    monkeypatch.setattr(module, "ROOT", repository)
+    monkeypatch.setattr(module, "HOOKS_SOURCE_DIR", source)
+    return module
+
+
+def test_missing_source_refuses_installation_without_success(installer):
+    (installer.HOOKS_SOURCE_DIR / "pre-push").unlink()
+    assert installer.install_hooks() == 1
+    assert installer.check_hooks() == 1
+    assert not (installer.hooks_dir() / "pre-push").exists()
+
+
+def test_installation_checks_bytes_and_exec_and_recovers(installer):
+    assert installer.install_hooks() == 0
+    hook = installer.hooks_dir() / "pre-push"
+    hook.write_text("# PROGRAMSTART pre-push hook\nexit 0\n")
+    assert installer.check_hooks() == 1
+    assert installer.install_hooks() == 0
+    if os.name != "nt":
+        hook.chmod(0o644)
+        assert installer.check_hooks() == 1
+        assert installer.install_hooks() == 0
+
+
+def test_foreign_hook_and_symlink_are_preserved(installer, tmp_path):
+    hook = installer.hooks_dir() / "pre-push"
+    hook.write_text("# unrelated hook\nexit 0\n")
+    assert installer.install_hooks() == 1
+    assert installer.uninstall_hooks() == 1
+    assert hook.read_text() == "# unrelated hook\nexit 0\n"
+    hook.unlink()
+    if os.name != "nt":
+        target = tmp_path / "target"
+        target.write_text("untouched")
+        hook.symlink_to(target)
+        assert installer.install_hooks() == 1
+        assert target.read_text() == "untouched"
+
+
+def test_effective_custom_hooks_directory_and_worktree(installer, repository, tmp_path):
+    assert git(repository, "config", "core.hooksPath", ".custom-hooks").returncode == 0
+    assert installer.install_hooks() == 0
+    assert installer.hooks_dir() == repository / ".custom-hooks"
+    assert installer.check_hooks() == 0
+    assert git(repository, "config", "--unset", "core.hooksPath").returncode == 0
+    worktree = tmp_path / "worktree"
+    assert git(repository, "worktree", "add", "-b", "other", str(worktree)).returncode == 0
+    installer.ROOT = worktree
+    assert installer.install_hooks() == 0
+    assert installer.check_hooks() == 0
+
+
+def test_dry_run_does_not_claim_installed(installer):
+    assert installer.install_hooks(dry_run=True) == 0
+    assert installer.check_hooks() == 1
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Git shell fixture runs on Linux")
+def test_real_push_is_rejected_before_remote_changes_and_recovers(repository, tmp_path):
+    repo = repository
+    hook = repo / ".git/hooks/pre-push"
+    shutil.copyfile(HOOK, hook)
+    hook.chmod(0o755)
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    uv = fake_bin / "uv"
+    # Only the gate executable is a fixture. Git push and its remote are real.
+    uv.write_text('#!/bin/sh\ntest "$(cat candidate.txt)" = good\n')
+    uv.chmod(0o755)
+    env = os.environ.copy()
+    env.pop("PROGRAMSTART_ALLOW_MAIN_PUSH", None)
+    env["PATH"] = str(fake_bin) + os.pathsep + env["PATH"]
+    remote = tmp_path / "remote.git"
+    assert subprocess.run(["git", "init", "--bare", str(remote)], capture_output=True).returncode == 0
+    git(repo, "remote", "add", "origin", str(remote))
+
+    def push(*args):
+        return git(repo, "push", "origin", *args, env=env)
+
+    def remote_refs():
+        return subprocess.run(["git", "--git-dir", str(remote), "show-ref"], capture_output=True).stdout
+
+    (repo / "candidate.txt").write_text("bad\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "test: failing candidate")
+    assert push("HEAD:refs/heads/feature/test").returncode != 0
+    assert not remote_refs()
+    (repo / "candidate.txt").write_text("good\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "test: correction")
+    assert push("HEAD:refs/heads/feature/test").returncode == 0
+    accepted = remote_refs()
+    (repo / "untracked.py").write_text("shadow\n")
+    git(repo, "commit", "--allow-empty", "-m", "test: untracked")
+    assert push("HEAD:refs/heads/feature/test").returncode != 0
+    assert remote_refs() == accepted
+    (repo / "untracked.py").unlink()
+    assert push("HEAD~1:refs/heads/wrong-revision").returncode != 0
+    assert push("HEAD:refs/heads/main").returncode != 0
+    env["PROGRAMSTART_ALLOW_MAIN_PUSH"] = "1"
+    (repo / "candidate.txt").write_text("bad\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "test: main override still validates")
+    assert push("HEAD:refs/heads/main").returncode != 0
+    assert remote_refs() == accepted
+    (repo / "candidate.txt").write_text("good\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "test: restore")
+    uv.write_text("#!/bin/sh\nprintf mutated >> candidate.txt\nexit 0\n")
+    assert push("HEAD:refs/heads/feature/test").returncode != 0
+    assert remote_refs() == accepted
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Git shell hook fixture")
+def test_main_deletion_preserves_branch_policy(repository):
+    env = os.environ.copy()
+    env.pop("PROGRAMSTART_ALLOW_MAIN_PUSH", None)
+    result = subprocess.run(
+        ["/bin/sh", str(HOOK)],
+        cwd=repository,
+        env=env,
+        input="(delete) " + "0" * 40 + " refs/heads/main " + "1" * 40 + "\n",
+        text=True,
+        capture_output=True,
+    )
+    assert result.returncode == 1
+    assert "direct push to 'main' is blocked" in result.stderr
+
+
+def test_compatibility_hook_directory_and_executable_modes(installer, tmp_path, monkeypatch):
+    custom = tmp_path / "explicit"
+    monkeypatch.setattr(installer, "GIT_HOOKS_DIR", custom)
+    assert installer.hooks_dir() == custom
+    sample = tmp_path / "executable"
+    sample.write_text("x")
+    sample.chmod(0o600)
+    installer._make_executable(sample)
+    assert sample.stat().st_mode & 0o111
+    monkeypatch.setattr(installer.sys, "platform", "win32")
+    sample.chmod(0o600)
+    installer._make_executable(sample)
+    assert not sample.stat().st_mode & 0o111
+
+
+def test_successful_uninstall_and_dry_run_preserve_contract(installer, monkeypatch):
+    assert installer.uninstall_hooks() == 0
+    assert installer.install_hooks() == 0
+    installed = installer.hooks_dir() / "pre-push"
+    assert installer.uninstall_hooks(dry_run=True) == 0
+    assert installed.exists()
+    assert installer.uninstall_hooks() == 0
+    assert not installed.exists()
+    assert installer.install_hooks() == 0
+    monkeypatch.setattr(installer, "os", SimpleNamespace(name="nt", access=lambda *args: False))
+    assert installer.check_hooks() == 0
+    installed.unlink()
+    installed.symlink_to(installer.HOOKS_SOURCE_DIR / "pre-push")
+    assert installer.check_hooks() == 1
+    assert installer.uninstall_hooks() == 1
+    assert installed.is_symlink()
+
+
+def test_failed_atomic_copy_cleans_temporary_file(installer, monkeypatch):
+    def fail(*args):
+        raise OSError("injected copy failure")
+
+    monkeypatch.setattr(installer.shutil, "copyfile", fail)
+    before = set(installer.hooks_dir().iterdir())
+    assert installer.install_hooks() == 1
+    assert set(installer.hooks_dir().iterdir()) == before
+
+
+def test_git_failure_is_reported_by_each_operation(installer, monkeypatch):
+    def fail():
+        raise subprocess.CalledProcessError(128, "git")
+
+    monkeypatch.setattr(installer, "hooks_dir", fail)
+    assert installer.install_hooks() == 1
+    assert installer.uninstall_hooks() == 1
+    assert installer.check_hooks() == 1
+
+
+def test_cli_routes_check_uninstall_and_install(installer, monkeypatch):
+    calls = []
+    monkeypatch.setattr(installer, "check_hooks", lambda: 7)
+    monkeypatch.setattr(installer, "uninstall_hooks", lambda **kwargs: calls.append(("uninstall", kwargs)) or 8)
+    monkeypatch.setattr(installer, "install_hooks", lambda **kwargs: calls.append(("install", kwargs)) or 9)
+    assert installer.main(["--check"]) == 7
+    assert installer.main(["--uninstall", "--dry-run"]) == 8
+    assert installer.main([]) == 9
+    assert calls == [("uninstall", {"dry_run": True}), ("install", {"dry_run": False})]
+
+
+def test_installer_script_help_entrypoint(monkeypatch, capsys):
+    monkeypatch.setattr(module.sys, "argv", ["install_hooks.py", "--help"])
+    with pytest.raises(SystemExit) as result:
+        runpy.run_path(str(ROOT / "scripts/install_hooks.py"), run_name="__main__")
+    assert result.value.code == 0
+    assert "refuse missing or foreign hooks" in " ".join(capsys.readouterr().out.split())

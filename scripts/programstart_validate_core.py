@@ -1325,7 +1325,6 @@ def validate_rule_enforcement(registry: dict) -> list[str]:
 
     # 3. Required assessment infrastructure
     required_infra = [
-        "scripts/check_publication_hooks.py",
         "scripts/programstart_health_probe.py",
         "scripts/programstart_validate.py",
         "scripts/programstart_drift_check.py",

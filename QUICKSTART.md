@@ -352,3 +352,9 @@ metadata validation and strict docs build. Browser outcome proof remains in the
 independent full CI/smoke workflows on supported runners; local success does not
 certify browser, release or product acceptance. API/connector writes still bypass
 Git hooks and require explicit candidate validation under the existing contract.
+
+The local gate checks committed changed-surface drift against the fetched
+origin/main (or an explicitly selected PUBLICATION_BASE), not just an empty
+working-tree diff. Fetch the actual accepted base before publication. Missing
+base context fails closed. Bootstrap assets and explicit coverage registration
+retain the read-only helper without changing the shared durable-receipt validator.

@@ -124,7 +124,8 @@ uv run python scripts/install_hooks.py and its --check option.
 The hook requires clean pushed HEAD before and after validation. The local
 gate_safe session uses one locked environment, pinned hygiene checks without
 source mutation, complete source tests with explicit helper import paths,
-metadata validation and strict docs build. Browser outcome proof remains in the
+metadata validation, committed changed-surface checks against the fetched
+publication base, and strict docs build. Browser outcome proof remains in the
 independent full CI/smoke workflows on supported runners; local success does not
 certify browser, release or product acceptance. API/connector writes still bypass
 Git hooks and require explicit candidate validation under the existing contract.

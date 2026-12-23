@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
         python-version: ['3.12', '3.13']
 
     steps:
@@ -288,7 +288,7 @@ jobs:
           fi
 
   compatibility-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -323,6 +323,10 @@ jobs:
       - name: Factory command dry-run matrix
         shell: bash
         run: |
+          journey_args=(--no-attach-userjourney)
+          if [ -d USERJOURNEY ]; then
+            journey_args=(--attachment-source USERJOURNEY)
+          fi
           uv run programstart create \
             --dest "${{ runner.temp }}/tmp_compat_create_cli" \
             --project-name COMPAT-CLI \
@@ -339,7 +343,7 @@ jobs:
             --dest "${{ runner.temp }}/tmp_compat_create_web" \
             --project-name COMPAT-WEB \
             --product-shape "web app" \
-            --attachment-source USERJOURNEY \
+            "${journey_args[@]}" \
             --dry-run
 
       - name: Dashboard API smoke

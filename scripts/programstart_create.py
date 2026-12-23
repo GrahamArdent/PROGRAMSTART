@@ -11,6 +11,7 @@ try:
     from . import programstart_create_core as create_core
     from . import programstart_create_output as create_output
     from .programstart_common import warn_direct_script_invocation
+    from .programstart_operation_receipts import run_effect
     from .programstart_init import main as init_main
     from .programstart_recommend import build_generated_prompt, build_recommendation
     from .programstart_starter_scaffold import build_starter_scaffold_plan, write_starter_scaffold
@@ -18,6 +19,7 @@ except ImportError:
     import programstart_create_core as create_core
     import programstart_create_output as create_output
     from programstart_common import warn_direct_script_invocation
+    from programstart_operation_receipts import run_effect
     from programstart_init import main as init_main
     from programstart_recommend import build_generated_prompt, build_recommendation
     from programstart_starter_scaffold import build_starter_scaffold_plan, write_starter_scaffold
@@ -217,11 +219,16 @@ def main(argv: list[str] | None = None) -> int:
         provisioning_results: list[dict[str, object]] | None = None
         if args.create_github_repo:
             try:
-                create_github_repo(
-                    destination_root=destination_root,
-                    github_repo=github_repo,
-                    github_visibility=args.github_visibility,
-                    dry_run=False,
+                run_effect(
+                    destination_root,
+                    "github-repository-create",
+                    {"repository": github_repo, "visibility": args.github_visibility},
+                    lambda: create_github_repo(
+                        destination_root=destination_root,
+                        github_repo=github_repo,
+                        github_visibility=args.github_visibility,
+                        dry_run=False,
+                    ),
                 )
             except (RuntimeError, subprocess.CalledProcessError) as exc:
                 print(str(exc))
@@ -229,17 +236,34 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Created GitHub repo {github_repo}")
         if args.provision_services:
             try:
-                provisioning_results = provision_requested_services(
-                    project_name=args.project_name,
-                    services=services,
-                    supabase_org_id=args.supabase_org_id,
-                    supabase_region=args.supabase_region,
-                    supabase_plan=args.supabase_plan,
-                    vercel_team_id=args.vercel_team_id,
-                    vercel_team_slug=args.vercel_team_slug,
-                    neon_org_id=args.neon_org_id,
-                    neon_region=args.neon_region,
-                    neon_pg_version=args.neon_pg_version,
+                provisioning_results = run_effect(
+                    destination_root,
+                    "factory-service-provisioning",
+                    {
+                        "project": args.project_name,
+                        "services": services,
+                        "supabase_org": args.supabase_org_id,
+                        "supabase_region": args.supabase_region,
+                        "supabase_plan": args.supabase_plan,
+                        "vercel_team": args.vercel_team_id,
+                        "vercel_slug": args.vercel_team_slug,
+                        "neon_org": args.neon_org_id,
+                        "neon_region": args.neon_region,
+                        "neon_version": args.neon_pg_version,
+                    },
+                    lambda: provision_requested_services(
+                        project_name=args.project_name,
+                        services=services,
+                        supabase_org_id=args.supabase_org_id,
+                        supabase_region=args.supabase_region,
+                        supabase_plan=args.supabase_plan,
+                        vercel_team_id=args.vercel_team_id,
+                        vercel_team_slug=args.vercel_team_slug,
+                        neon_org_id=args.neon_org_id,
+                        neon_region=args.neon_region,
+                        neon_pg_version=args.neon_pg_version,
+                        receipt_root=destination_root,
+                    ),
                 )
             except RuntimeError as exc:
                 print(str(exc))

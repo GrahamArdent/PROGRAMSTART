@@ -43,3 +43,7 @@ Before reporting an operation unavailable, account for the current eligible rout
 Completion requires durable owner evidence and independent target readback. This discovery integration neither admits arbitrary targets nor guarantees that every account/chat exposes the required connector. Do not label static contract tests, a current-chat run, or retained historical receipts as independent fresh-chat acceptance.
 
 A fresh-chat acceptance test starts with only the PROGRAMSTART entry instruction and an authorized read-only objective: discover the route, retrieve fresh JoyHub status, and verify repository privacy and published files without coaching or another create operation. Keep that acceptance pending until an independent chat actually performs it.
+
+## Receipt inheritance for project content
+
+Every new program's initial content must carry the current required receipt policy and stage gates through the existing bootstrap/init path, including when repository creation used the native mailbox. Creation transport receipts remain with the operation owner; do not replace or flatten them into factory receipts. Repository creation alone does not establish generated-program instrumentation. Before admitting consequential program work, inventory its actual effect routes and test failure/recovery behavior under the mandatory durable-operation rule in PROGRAMBUILD_CANONICAL.md. Older installed methodology pins require their owner's qualified update; no universal adoption is inferred.

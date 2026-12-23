@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import re
 from typing import Any, cast
 
 try:
@@ -19,6 +21,7 @@ try:
         workflow_active_step,
         workflow_entry_key,
         workflow_steps,
+        workspace_path,
     )
 except ImportError:
     from programstart_common import (
@@ -34,6 +37,7 @@ except ImportError:
         workflow_active_step,
         workflow_entry_key,
         workflow_steps,
+        workspace_path,
     )
 
 
@@ -78,7 +82,24 @@ def main() -> int:
     parser.add_argument(
         "--system", choices=["all", "programbuild", "userjourney"], default="all", help="Which system to show log for."
     )
+    parser.add_argument("--receipt", help="Recover one original operation receipt without dispatch.")
+    parser.add_argument("--input-digest", help="Exact original input SHA256 required with --receipt.")
     args = parser.parse_args()
+    if args.receipt:
+        if args.receipt in {".", ".."} or not re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", args.receipt):
+            parser.error("Invalid original operation ID")
+        if not args.input_digest or not re.fullmatch(r"[a-f0-9]{64}", args.input_digest):
+            parser.error("--receipt requires the exact --input-digest")
+        try:
+            path = workspace_path(".") / "requests" / args.receipt / "operation-receipt.json"
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if data["operation_id"] != args.receipt or data["input_digest"] != args.input_digest:
+                raise ValueError("Original receipt binding mismatch")
+            print(json.dumps(data, indent=2, sort_keys=True))
+            return 0
+        except (OSError, ValueError, KeyError) as error:
+            print("Receipt recovery failed: " + type(error).__name__)
+            return 1
 
     registry = load_registry()
     systems = [args.system] if args.system != "all" else ["programbuild", "userjourney"]

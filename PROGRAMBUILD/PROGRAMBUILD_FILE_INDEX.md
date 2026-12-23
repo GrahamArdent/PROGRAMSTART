@@ -137,3 +137,6 @@ foundation"; project objective enrollment now adds `OBJECTIVES.json` and `OUTCOM
 as specified in `docs/OBJECTIVE_PROOF_ENFORCEMENT.md`. Greenfield AGENTS.md is a
 project-owned, generated navigation file, not canonical concern authority. The existing
 bootstrap implementations generate it and preserve local edits; managed sync excludes it.
+
+### Operation receipt enforcement
+The canonical durable-operation rule is implemented by scripts/programstart_operation_receipts.py and the existing factory/validation/bootstrap entry points. config/operation-receipts.json inventories declared adapters and failure/recovery proof; generated projects receive a required empty inventory and must complete it before the scaffold/implementation/release gates. Structural references alone never establish behavioral or installed coverage.

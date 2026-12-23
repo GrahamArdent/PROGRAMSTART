@@ -154,6 +154,15 @@ def main(argv: list[str] | None = None) -> int:
                 state = validate_core.load_workflow_state(registry, "programbuild")
                 active = validate_core.workflow_active_step(registry, "programbuild", state)
                 steps = validate_core.workflow_steps(registry, "programbuild")
+                if active in {
+                    "scaffold_and_guardrails",
+                    "test_strategy",
+                    "implementation_loop",
+                    "release_readiness",
+                    "audit_and_drift",
+                    "post_launch_review",
+                }:
+                    problems.extend(validate_core.receipt_coverage_problems())
                 if active != "inputs_and_mode_selection":
                     problems.extend(workflow_problems(workspace_path("."), active, terminal=bool(steps) and active == steps[-1]))
             except (KeyError, OSError, ValueError) as exc:

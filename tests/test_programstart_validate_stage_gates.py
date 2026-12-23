@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,27 @@ from scripts.programstart_validate import (
 def _patch_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     pb = tmp_path / "PROGRAMBUILD"
     pb.mkdir()
+
+    # Positive stage fixtures must now declare their receipt adapter and proof paths.
+    (tmp_path / "config").mkdir()
+    proof = tmp_path / "fixture-proof.py"
+    proof.write_text("# structural fixture; runtime behavior is tested in operation receipt tests")
+    (tmp_path / "config/operation-receipts.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "required": True,
+                "routes": [
+                    {
+                        "id": "fixture",
+                        "adapter": "fixture-proof.py",
+                        "failure_test": "fixture-proof.py",
+                        "recovery_test": "fixture-proof.py",
+                    }
+                ],
+            }
+        )
+    )
 
     def _workspace_path(rel: str) -> Path:
         return tmp_path / rel

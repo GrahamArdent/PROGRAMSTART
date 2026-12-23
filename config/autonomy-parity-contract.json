@@ -20,7 +20,7 @@
     },
     {
       "path": ".github/instructions/source-of-truth.instructions.md",
-      "sha256": "1ec78265-cd62d538-911305f7-ea98f972-c23aa511-d55e31ab-aaaba913-e7c73117",
+      "sha256": "60e40ad2-d466d753-7a5026ee-f6ce3987-c09e7832-9b5d66b2-651cf0e0-fe53eae8",
       "role": "JIT source-of-truth contract"
     },
     {
@@ -30,7 +30,7 @@
     },
     {
       "path": "PROGRAMBUILD/PROGRAMBUILD_PLANNING_OPERATING_MODEL.md",
-      "sha256": "0243d390-8baa1b1f-f921af50-368418a0-7899134e-1a2030b2-dcd327aa-2dd0213f",
+      "sha256": "4d4f9c18-f63237de-7defe2cb-6687ef67-38278913-ec7b4426-aec9230d-1ec02435",
       "role": "planning and adaptive decision semantics"
     },
     {

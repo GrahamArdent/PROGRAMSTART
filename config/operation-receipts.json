@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "required": true,
+  "routes": [
+    {
+      "id": "factory-external-effects",
+      "adapter": "scripts/programstart_create.py",
+      "failure_test": "tests/test_programstart_operation_receipts.py",
+      "recovery_test": "tests/test_programstart_operation_receipts.py"
+    }
+  ],
+  "coverage_limit": "Declared adapters only; direct tools and third-party approval internals are not intercepted."
+}

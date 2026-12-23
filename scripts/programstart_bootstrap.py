@@ -244,6 +244,9 @@ def bootstrap_shared_assets(destination_root: Path, registry: dict, dry_run: boo
         registry,
         include_userjourney=False,
     ):
+        if destination_path == "config/operation-receipts.json":
+            # Generated per owner below; never replace an existing project's route inventory.
+            continue
         source = workspace_path(source_path)
         destination = destination_root / destination_path
         copy_file(source, destination, dry_run)
@@ -537,6 +540,23 @@ def bootstrap_repository(
     write_project_agent_entry(
         destination_root, project_name=project_name, variant=variant, external_runtime=False, dry_run=dry_run
     )
+    if dry_run or not (destination_root / "config/operation-receipts.json").exists():
+        write_file(
+            destination_root / "config/operation-receipts.json",
+            json.dumps(
+                {
+                    "version": 1,
+                    "required": True,
+                    "routes": [],
+                    "coverage_limit": (
+                        "Declare tested effect routes before implementation and release; direct tools are not intercepted."
+                    ),
+                },
+                indent=2,
+            )
+            + "\n",
+            dry_run,
+        )
     initialize_git_repository(destination_root, dry_run)
 
 

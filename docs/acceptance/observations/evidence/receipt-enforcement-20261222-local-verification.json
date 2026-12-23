@@ -1,0 +1,79 @@
+{
+  "date": "2026-12-22 America/Toronto",
+  "status": "VERIFIED_SOURCE_NOT_DEFAULT_ADOPTED",
+  "base": "GrahamArdent/PROGRAMSTART@117e30c6eb3e272ed95ff9ba98391bee38aa0bc7",
+  "source_files": {
+    ".github/copilot-instructions.md": "0b6ab162-34af29c6-7a14582c-bcfe2f9d-752db18f-c66490f7-3ab54e4e-18c17fd9",
+    ".github/instructions/repository-creation.instructions.md": "4c1b4f7c-a97623d2-30e27eda-478ea7bc-551df042-8e9e3bef-2df13ced-89d4c2a8",
+    ".github/instructions/source-of-truth.instructions.md": "60e40ad2-d466d753-7a5026ee-f6ce3987-c09e7832-9b5d66b2-651cf0e0-fe53eae8",
+    ".github/workflows/manual-convergence.yml": "1cea6f7b-95047373-bfe13f49-3f47fabc-d46972e0-96365be1-49d5409f-3c138ce9",
+    ".github/workflows/pr-validation.yml": "b685024c-5e6a32cd-73044e0c-3624170a-45764194-4ae05bb9-f2f69dc0-d8c15e2c",
+    "PROGRAMBUILD/DECISION_LOG.md": "cc1ed77d-261be0c0-a36d9d74-3c83473f-8d83b4db-d34d6ee5-f4a37797-63c405f1",
+    "PROGRAMBUILD/PROGRAMBUILD_CANONICAL.md": "5d550023-b911a10f-031bf63a-bfaf29e8-7f5884d9-3cc02378-54657062-68eff842",
+    "PROGRAMBUILD/PROGRAMBUILD_FILE_INDEX.md": "d452536b-3ba7ffdc-d24d1213-6cf1880f-63229c3e-994cd08d-b4b62529-bac867b7",
+    "PROGRAMBUILD/PROGRAMBUILD_PLANNING_OPERATING_MODEL.md": "4d4f9c18-f63237de-7defe2cb-6687ef67-38278913-ec7b4426-aec9230d-1ec02435",
+    "config/autonomy-parity-contract.json": "da92e051-655b0559-ee04a242-f724e6d5-152c73af-a86f252b-0c3458de-3fd35c26",
+    "config/operation-receipts.json": "e6a45944-0dfcdd1a-2ec44a39-ac81d9ed-ce775c21-060130ca-1785763e-351d89c6",
+    "config/registry/sync_rules.json": "fafa84de-a68ce408-c669da6c-14121a0b-a715c85d-d316ca34-89ec62fe-da2e3a8e",
+    "config/registry/workspace.json": "8befa2fb-57398220-ff626e63-e2ef7bd6-a7e40337-d1a8cd6b-deb2bf9d-d6baba46",
+    "docs/acceptance/observations/2026-12-22-operation-receipt-enforcement.md": "3c18875b-6d8540ed-6535afb4-fc4c1e91-112099d6-f1981ad7-5a1267a0-a82e76db",
+    "docs/decisions/0029-require-durable-operation-receipts-before-effects.md": "bafa371d-e9610a96-833e35da-f54e4a8d-976cd475-34cd684a-17dd27c4-a91df0f0",
+    "docs/decisions/README.md": "b3469f34-c2b916cf-d6346a31-c9a1ad2f-a5ee7f5b-0ea6f08d-94b64c73-7c45e382",
+    "pyproject.toml": "1b2d72da-0bd49fe0-7a2a7a99-62a9e8f7-58a0baf4-e246a3a0-72ab06a8-e3419e6c",
+    "scripts/programstart_bootstrap.py": "41720471-a519e5e7-4f608714-d08c5a4b-c59cb660-905b94f7-03906773-bec4efcf",
+    "scripts/programstart_create.py": "1b17d1d4-7894f37d-97ef7db2-f2316289-e288a130-b0f6bea3-7ac9f635-b2c0c5b1",
+    "scripts/programstart_create_core.py": "41bedb43-4b05153e-75ba0195-132667d1-1ef5be14-71276b64-10102842-0641046b",
+    "scripts/programstart_log.py": "3d7675b6-2ee0017b-b6a50c83-46ddeece-0d105af5-77e0ea02-7cc785e7-f9e91a35",
+    "scripts/programstart_operation_receipts.py": "6891d916-1d417477-d6dcecab-162a86a5-236c932a-bf17d539-e04b7102-18ef6049",
+    "scripts/programstart_validate.py": "ce3092da-80473e31-753a7a99-a04c8b3c-70763616-78c17ee0-c3cf03da-424374e3",
+    "scripts/programstart_validate_core.py": "3868a5b1-7fd019d8-cc13fe6a-d4b4feec-7d457129-0fc8982c-d125591d-bc57b6f9",
+    "templates/github-workflows/full-ci-gate.yml": "0c0e2f21-b0004152-7944450a-436d47fe-5492cd64-86639326-ff297105-36993105",
+    "templates/github-workflows/process-guardrails.yml": "139ed27a-2f37f4a9-5748b0b3-d077ae73-8ca056c4-363c301a-a9bab671-78d0ba4f",
+    "tests/conftest.py": "fea2fb7c-6582d1ad-fc5e2728-8027922c-9903ad32-15c876af-17471256-36595224",
+    "tests/test_programstart_operation_receipts.py": "240693c3-2a951400-77370b1a-e40a9d0a-7675c487-ca53e5ac-d07287e2-1bd4da47",
+    "tests/test_programstart_validate_stage_gates.py": "19126c9b-3acb92c7-2a2355ac-336c72d2-d228878a-f59beb42-5886e863-c9746b1b"
+  },
+  "hash_format": "Remove hyphens to reconstruct standard hexadecimal SHA256.",
+  "verification": {
+    "tests_exit": 0,
+    "production_coverage": "100% statements and branches",
+    "publication_precommit_exit": 0,
+    "other_gate_safe_sessions": "typecheck, validate, smoke_readonly and docs passed; prior failed lint and coverage attempts retained, not relabeled",
+    "browser_test_environment": "PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64; real smoke passed on Ubuntu26.04 compatibility build",
+    "paid_model_runs": 0,
+    "independent_reviewer": false,
+    "final_native_test_count": "3197 passed, 2 skipped",
+    "final_tests_result_ref": "tests-final-result.json returncode0",
+    "late_data_and_runner_checks": "Runner/config/hash-metadata corrections passed focused pre-commit,19 workflow/discovery tests, full validate and drift; original failures retained.",
+    "source_digest_negative_control": "Different bytes differ from the named digest; not authentication or semantic acceptance.",
+    "optional_source_correction": "Native missing USERJOURNEY error retained in Audio; template now selects supported attachment mode by source availability.19 focused tests and YAML hooks passed."
+  },
+  "logs": {
+    "tests-final-complete.log": {
+      "artifact": "docs/acceptance/observations/evidence/receipt-enforcement-20261222-tests-final-complete.log.gz",
+      "uncompressed_sha256": "3edd9e45-809e13dc-28a9a3fd-28e834b5-b81934c1-4b3b2797-2754213c-dcbe5afe",
+      "bytes": 25970
+    },
+    "publication-precommit.log": {
+      "artifact": "docs/acceptance/observations/evidence/receipt-enforcement-20261222-publication-precommit.log.gz",
+      "uncompressed_sha256": "d58b5ee2-b1521ab8-f17f41a2-55888c4c-eafbc34e-0e1f8c44-2581727f-b165dcd7",
+      "bytes": 1360
+    },
+    "gate-safe-frozen.log": {
+      "artifact": "docs/acceptance/observations/evidence/receipt-enforcement-20261222-gate-safe-frozen.log.gz",
+      "uncompressed_sha256": "91f2b414-03b78de3-ea93d49c-8c533383-15292bd5-f4e702b0-3556a92a-90e848d1",
+      "bytes": 84731
+    },
+    "provider-receipts-tests.log": {
+      "artifact": "docs/acceptance/observations/evidence/receipt-enforcement-20261222-provider-receipts-tests.log.gz",
+      "uncompressed_sha256": "bfd168a3-b2002618-bdc01d62-a1c9f9f4-135dddd2-8b49c13b-e3a486ed-1d679682",
+      "bytes": 180
+    }
+  },
+  "proof_limits": [
+    "No universal direct-tool/host-approval interception",
+    "No automatic deployment to legacy pins",
+    "No HTTPS activation claim",
+    "Default template adoption remains pending accepted merge"
+  ]
+}

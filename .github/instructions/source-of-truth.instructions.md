@@ -144,3 +144,7 @@ After the slice:
 ## Publication policy
 
 Operator decision, 5 November 2026. Knowledge-base track freshness is a maintenance diagnostic. PROGRAMSTART publication and the aggregate strict validation gate do not require a ten-track research refresh. Run `programstart validate --check kb-freshness` explicitly when reviewing knowledge-base maintenance.
+
+## Durable operation boundary
+
+Apply the canonical durable-operation receipt rule and ADR-0029 before consequential execution. Bind the original operation and exact input before dispatch, retain native errors and delayed callbacks in owner evidence, and recover UNKNOWN outcomes without replay. New-program bootstrap and scaffold/implementation/release checks require explicit adapter and failure/recovery test coverage. Existing native receipts remain authoritative; direct tools and host approval internals are not intercepted by this instruction. Logging failure blocks guarded effects while read-only recovery stays available.

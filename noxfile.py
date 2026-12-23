@@ -216,7 +216,6 @@ def tests(session: nox.Session) -> None:
 @nox.session(reuse_venv=True)
 def validate(session: nox.Session) -> None:
     install_dev(session)
-    session.run("programstart", "drift")
     session.run("programstart", "prompt-build", "--sync-managed")
     session.run("programstart", "validate", "--check", "all")
     session.run("programstart", "prompt-eval", "--json")
@@ -227,7 +226,6 @@ def validate(session: nox.Session) -> None:
     session.run("programstart", "guide", "--system", "programbuild")
     session.run("programstart", "guide", "--system", "userjourney")
     session.run("programstart", "state", "show")
-    session.run("programstart", "drift")
 
 
 @nox.session(reuse_venv=True)
@@ -355,11 +353,23 @@ def docs(session: nox.Session) -> None:
     session.run("mkdocs", "build", "--strict")
 
 
+def publication_changed_files() -> list[str]:
+    """Compare committed publication input with the fetched accepted base."""
+    base = os.environ.get("PUBLICATION_BASE", "refs/remotes/origin/main")
+    return subprocess.check_output(["git", "diff", "--name-only", base, "HEAD"], cwd=ROOT, text=True).splitlines()
+
+
 @nox.session(reuse_venv=True)
 def gate_safe(session: nox.Session) -> None:
-    """Run a local pre-merge confidence gate (includes read-only smoke)."""
-    for name in ("lint", "typecheck", "tests", "validate", "smoke_readonly", "docs"):
-        session.notify(name)
+    """Run locked, read-only source checks; browser outcome proof stays in full CI."""
+    session.run("uv", "sync", "--active", "--extra", "dev", "--frozen", external=True)
+    changed = Path(session.virtualenv.location) / "publication-changed-files.txt"
+    changed.write_text("\n".join(publication_changed_files()) + "\n", encoding="utf-8")
+    session.run("programstart", "drift", "--changed-file-list", str(changed))
+    session.run("python", "scripts/check_publication_hooks.py")
+    session.run("python", "-m", "pytest", env={"PYTHONPATH": str(ROOT / "tests") + os.pathsep + str(ROOT)})
+    session.run("programstart", "validate", "--check", "all")
+    session.run("mkdocs", "build", "--strict")
 
 
 @nox.session(reuse_venv=True)

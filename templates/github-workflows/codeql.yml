@@ -15,8 +15,10 @@ permissions:
 
 jobs:
   analyze:
+    # Private scanning requires explicit confirmed entitlement; free scanners remain separate.
+    if: ${{ !github.event.repository.private || vars.CODEQL_PRIVATE_ENABLED == 'true' }}
     name: Analyze Python
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false

@@ -3,10 +3,13 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts import programstart_common as common
 from scripts.programstart_common import load_registry as load_composed_registry
 
 
@@ -14,10 +17,16 @@ def load_registry() -> dict:
     return load_composed_registry()
 
 
+def _system_checks_apply(registry: dict, system: str) -> bool:
+    return system not in registry["systems"] or not common.system_is_optional_and_absent(registry, system)
+
+
 def test_sync_rule_authority_files_exist() -> None:
     registry = load_registry()
 
     for rule in registry["sync_rules"]:
+        if not _system_checks_apply(registry, rule.get("system", "")):
+            continue
         for relative_path in rule.get("authority_files", []):
             assert (ROOT / relative_path).exists(), f"Missing authority file in sync rule {rule['name']}: {relative_path}"
 
@@ -26,6 +35,8 @@ def test_sync_rule_dependent_files_exist() -> None:
     registry = load_registry()
 
     for rule in registry["sync_rules"]:
+        if not _system_checks_apply(registry, rule.get("system", "")):
+            continue
         for relative_path in rule.get("dependent_files", []):
             assert (ROOT / relative_path).exists(), f"Missing dependent file in sync rule {rule['name']}: {relative_path}"
 
@@ -36,6 +47,8 @@ def test_workflow_guidance_steps_reference_active_step_files() -> None:
     workflow_guidance = registry["workflow_guidance"]
 
     for system in ("programbuild", "userjourney"):
+        if not _system_checks_apply(registry, system):
+            continue
         step_files = workflow_state[system]["step_files"]
         guidance = workflow_guidance[system]
         for step_name, step_guidance in guidance.items():
@@ -88,6 +101,8 @@ def test_workflow_guidance_prompts_are_workflow_classed() -> None:
     assert cross_cutting <= workflow_prompts
 
     for system in ("programbuild", "userjourney"):
+        if not _system_checks_apply(registry, system):
+            continue
         for step_name, step_guidance in guidance.get(system, {}).items():
             prompts = set(step_guidance.get("prompts", []))
             assert prompts <= workflow_prompts, (
@@ -120,3 +135,86 @@ def test_prompt_authority_metadata_references_existing_files() -> None:
         assert authority_files, f"prompt_authority entry has no authority_files: {prompt_path}"
         for relative_path in authority_files:
             assert (ROOT / relative_path).exists(), f"Missing prompt_authority authority file: {relative_path}"
+
+
+@pytest.mark.parametrize(
+    "optional,attached,complete,passes",
+    [
+        (True, False, False, True),
+        (False, False, False, False),
+        (True, True, False, False),
+        (False, True, True, True),
+    ],
+)
+@pytest.mark.parametrize(
+    "check",
+    [
+        test_sync_rule_authority_files_exist,
+        test_sync_rule_dependent_files_exist,
+        test_workflow_guidance_steps_reference_active_step_files,
+        test_workflow_guidance_prompts_are_workflow_classed,
+    ],
+)
+def test_system_checks_preserve_required_and_attached_enforcement(
+    monkeypatch, tmp_path, optional, attached, complete, passes, check
+):
+    monkeypatch.setitem(globals(), "ROOT", tmp_path)
+    monkeypatch.setattr(common, "ROOT", tmp_path)
+    if attached:
+        (tmp_path / "USERJOURNEY").mkdir()
+    if complete:
+        (tmp_path / "USERJOURNEY" / "required.md").write_text("present", encoding="utf-8")
+    registry = {
+        "systems": {"userjourney": {"root": "USERJOURNEY", "optional": optional}},
+        "sync_rules": [
+            {
+                "name": "journey",
+                "system": "userjourney",
+                "authority_files": ["USERJOURNEY/required.md"],
+                "dependent_files": ["USERJOURNEY/required.md"],
+            }
+        ],
+        "workflow_state": {
+            "programbuild": {"step_files": {}},
+            "userjourney": {"step_files": {"phase_0": ["USERJOURNEY/required.md"]}},
+        },
+        "workflow_guidance": {
+            "programbuild": {},
+            "userjourney": {
+                "phase_0": {
+                    "files": ["USERJOURNEY/required.md"] if complete else [],
+                    "prompts": ["journey.prompt.md"],
+                }
+            },
+        },
+        "prompt_registry": {"workflow_prompt_files": ["journey.prompt.md"] if complete else []},
+    }
+    monkeypatch.setitem(globals(), "load_registry", lambda: registry)
+    if passes:
+        check()
+    else:
+        with pytest.raises(AssertionError):
+            check()
+
+
+@pytest.mark.parametrize("system", ["", "cross"])
+@pytest.mark.parametrize("field", ["authority_files", "dependent_files"])
+def test_unscoped_and_unknown_system_requirements_are_not_suppressed(monkeypatch, tmp_path, system, field):
+    monkeypatch.setitem(globals(), "ROOT", tmp_path)
+    registry = {"systems": {}, "sync_rules": [{"name": "required", "system": system, field: ["missing.md"]}]}
+    monkeypatch.setitem(globals(), "load_registry", lambda: registry)
+    check = test_sync_rule_authority_files_exist if field == "authority_files" else test_sync_rule_dependent_files_exist
+    with pytest.raises(AssertionError, match="missing.md"):
+        check()
+
+
+def test_active_programbuild_prompt_remains_required(monkeypatch, tmp_path):
+    monkeypatch.setattr(common, "ROOT", tmp_path)
+    registry = {
+        "systems": {"programbuild": {"root": "PROGRAMBUILD", "optional": False}},
+        "prompt_registry": {"workflow_prompt_files": []},
+        "workflow_guidance": {"programbuild": {"active": {"prompts": ["missing.prompt.md"]}}},
+    }
+    monkeypatch.setitem(globals(), "load_registry", lambda: registry)
+    with pytest.raises(AssertionError, match="missing.prompt.md"):
+        test_workflow_guidance_prompts_are_workflow_classed()

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 from scripts import programstart_attach as attach
@@ -118,3 +121,21 @@ def test_sync_prefers_direct_workflow_source_when_present(tmp_path: Path) -> Non
     resolved = sync._template_source_path(template_root, ".github/workflows/codeql.yml")
 
     assert resolved == direct
+
+
+def test_generated_project_without_userjourney_passes_copied_instruction_checks(tmp_path: Path) -> None:
+    destination = tmp_path / "generated"
+    bootstrap.bootstrap_repository(destination, project_name="Instruction check regression", variant="lite")
+    assert not (destination / "USERJOURNEY").exists()
+    environment = os.environ.copy()
+    environment.pop("PROGRAMSTART_ROOT", None)
+    environment["PYTHONPATH"] = str(destination)
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "tests/test_instruction_enforcement.py"],
+        cwd=destination,
+        env=environment,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

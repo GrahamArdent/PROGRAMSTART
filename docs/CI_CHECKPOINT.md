@@ -109,3 +109,11 @@ ci-actions` from the accepted runtime. Full projects can run `programstart valid
 --check ci-actions`. This checks the selected project, including newly added
 workflows, without pulling factory suites into a lean application. Status/read-only
 inspection remains available while publication is held.
+
+For a provider-enforced backstop, the existing creation/publication owner must
+disable repository Actions and independently verify that state before a new
+project's first workflow publication. GitHub exposes that native setting and
+its permissions API; no new service is needed. The local checker does not perform
+or prove this administration effect. Keep new-project Actions eligibility held
+until the actual owner route qualifies it, including unknown-result recovery.
+Primary source: https://docs.github.com/en/rest/actions/permissions

@@ -45,7 +45,10 @@
         "uv.lock",
         "requirements.txt",
         "scripts/programstart_validate.py",
-        "scripts/programstart_target.py"
+        "scripts/programstart_target.py",
+        ".github/copilot-instructions.md",
+        "QUICKSTART.md",
+        "docs/decisions/0029-require-durable-operation-receipts-before-effects.md"
       ],
       "environment_commands": [
         [

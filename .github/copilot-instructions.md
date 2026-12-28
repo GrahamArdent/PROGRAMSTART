@@ -129,3 +129,27 @@ publication base, and strict docs build. Browser outcome proof remains in the
 independent full CI/smoke workflows on supported runners; local success does not
 certify browser, release or product acceptance. API/connector writes still bypass
 Git hooks and require explicit candidate validation under the existing contract.
+
+## Hosted Actions scrutiny for future projects
+
+Before initial workflow publication, run the shared target-local `validate --check
+ci-actions` and the project's own publication recipe. Full/all validation and the
+existing read-only publication gate use that same checker. Generated workflows stay
+manual-only and held; methodology-only projects can begin with no workflows. Never
+copy factory test matrices into a leaf project merely to look standardized.
+
+Before later hosted use, retain the actual purpose, exact local receipt/candidate,
+required job set, expected cost and hard maximum, fresh cumulative budget including
+outstanding work, original-run reuse/recovery and existing owner-native shared
+admission claim. Unknown or missing evidence holds. Reuse existing receipts and
+Controller/Compute admission; no new queue, scheduler or spending authority.
+
+Use GitHub's native repository Actions-disabled control as the provider backstop
+for new projects before their first workflow content publication, through the
+existing creation/publication owner's admitted administration route. Creation alone
+is not Actions eligibility. Retain independent disabled-state readback; uncertain
+settings effects recover their original operation instead of being replayed. That
+provider integration is not implemented or activated by the local source checker.
+Old installed pins and direct/API publishers must qualify this boundary before
+claiming coverage. No source rule or manual trigger supplies spending permission.
+See docs/CI_CHECKPOINT.md for the current local implementation and proof limits.

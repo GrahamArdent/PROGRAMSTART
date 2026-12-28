@@ -39,3 +39,15 @@ Test disk failure before dispatch, real process death, lost terminal write, dupl
 - [DEC-027](../../PROGRAMBUILD/DECISION_LOG.md)
 - [Canonical rule](../../PROGRAMBUILD/PROGRAMBUILD_CANONICAL.md#durable-operation-receipts)
 - [Challenge evidence](../acceptance/observations/2026-12-22-operation-receipt-enforcement.md)
+
+### Source integration alignment — December 28, 2026
+
+The existing factory source checks unreviewed hosted workflows before entering a
+provider operation, and bootstrap/attachment/validation/publication reuse the same
+workflow checker. No-workflow projects are valid zero-hosted starting points. This
+adds a local resource precondition; it does not change the operation receipt schema,
+DISPATCHED ordering, original IDs, UNKNOWN recovery or business acceptance rules.
+The native repository Actions-disabled backstop must be qualified through the
+existing creation/publication owner's administration route before first workflow
+publication. This local source integration does not perform that settings effect
+or claim that old pins and direct transports are instrumented.

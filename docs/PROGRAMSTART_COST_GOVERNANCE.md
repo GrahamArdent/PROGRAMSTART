@@ -234,14 +234,3 @@ Retain provider-reported input, cached input, output and reasoning telemetry whe
 Acceptance of an activated major-work gate requires: missing plan blocks; stale work/policy blocks; mechanical premium misuse and capability-gap escalation fail; a valid owner-approved plan passes; replay/cold reconstruction preserves bindings; actual execution evidence shows the admitted profile/telemetry behavior or accurately reports a remaining capability gap. Repository tests or a merged policy alone do not prove shared-runtime activation or measured savings.
 
 Compute #134's shadow/replay comparison remains separate from activation. Exact model/effort mappings and thresholds require evidence and owner acceptance. Reuse Controller #176's existing compact semantic receipt and measured baseline. PROGRAMSTART #166 remains the parent utilization objective. This section adopts the reasoning-locality substance proposed in PR #185 without claiming its historical lesson has earned promotion.
-
-## Held local CI checkpoint
-
-The reusable local batch checkpoint is documented in [CI_CHECKPOINT.md](CI_CHECKPOINT.md).
-Bootstrap ships its implementation, tests, workflow-hold checker and an unconfigured
-profile template. Projects retain their own publication recipes and acceptance.
-Generated hosted workflows are manual-only and held; enrollment does not enable
-hosted Actions. Existing Controller/Compute admission, original receipts and cost
-envelopes remain required before any future activation. No new dispatcher or
-shared budget ledger is introduced. Local source qualification is not independent
-hosted or product acceptance.

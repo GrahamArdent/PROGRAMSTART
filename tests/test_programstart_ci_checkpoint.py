@@ -4,23 +4,23 @@ from __future__ import annotations
 
 import contextlib
 import copy
-import importlib.util
+import importlib
 import io
 import json
+import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE / "programstart_ci_checkpoint.py"
 if not SCRIPT.exists():
     SCRIPT = HERE.parent / "scripts/programstart_ci_checkpoint.py"
-SPEC = importlib.util.spec_from_file_location("checkpoint_under_test", SCRIPT)
-assert SPEC is not None and SPEC.loader is not None
-checkpoint = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(checkpoint)
+sys.path.insert(0, str(SCRIPT.parent.parent))
+checkpoint = importlib.import_module(SCRIPT.parent.name + ".programstart_ci_checkpoint")
 
 
 class CheckpointTests(unittest.TestCase):
@@ -273,6 +273,83 @@ class CheckpointTests(unittest.TestCase):
         with self.assertRaises(checkpoint.Hold):
             checkpoint.qualify(self.root, "profile.json", "source", self.base, "other", "Test the local batch")
 
+    def test_invalid_profile_base_paths_and_scope_hold(self):
+        with self.assertRaises(checkpoint.Hold):
+            checkpoint.binding(self.root, "profile.json", "unknown", self.base)
+        with self.assertRaises(checkpoint.Hold):
+            checkpoint.binding(self.root, "profile.json", "source", "main")
+        for path in ["../escape", "/absolute", None]:
+            with self.subTest(path=path), self.assertRaises(checkpoint.Hold):
+                checkpoint.safe_file(self.root, path)
+        for batch, scope in [("bad batch", "scope"), ("batch", ""), ("batch", "x" * 2001)]:
+            with self.subTest(batch=batch), self.assertRaises(checkpoint.Hold):
+                checkpoint.qualify(self.root, "profile.json", "source", self.base, batch, scope)
+
+    def test_malformed_required_command_and_timeout_hold(self):
+        original = copy.deepcopy(self.config)
+        for changes in [
+            {"name": "Invalid Name"},
+            {"argv": "shell string"},
+            {"argv": []},
+            {"argv": [None]},
+            {"argv": [""]},
+            {"timeout_seconds": 0},
+            {"timeout_seconds": True},
+            {"timeout_seconds": 7201},
+        ]:
+            self.config = copy.deepcopy(original)
+            self.config["profiles"]["source"]["gates"][0].update(changes)
+            self.write_config()
+            self.commit()
+            with self.subTest(changes=changes), self.assertRaises(checkpoint.Hold):
+                self.binding()
+
+    def test_environment_observation_is_bound_and_changes_hold(self):
+        self.config["profiles"]["source"]["environment_commands"] = [[sys.executable, "--version"]]
+        self.write_config()
+        self.commit()
+        identity = self.binding()
+        changed = copy.deepcopy(identity)
+        changed["environment_sha256"] = "f" * 64
+        with patch.object(
+            checkpoint,
+            "binding",
+            side_effect=[(identity, self.config["profiles"]["source"]), (changed, self.config["profiles"]["source"])],
+        ):
+            with self.assertRaises(checkpoint.Hold):
+                self.qualify()
+        record = json.loads(checkpoint.receipt_path(self.root, identity).read_text())
+        self.assertEqual("IN_PROGRESS", record["result"])
+
+    def test_cli_plan_qualify_status_and_errors(self):
+        common = ["--root", str(self.root), "--config", "profile.json", "--profile", "source", "--base", self.base]
+        for action, extra, expected in [
+            ("plan", [], 0),
+            ("qualify", [], 2),
+            ("qualify", ["--batch", "batch-1", "--scope", "Test the local batch"], 0),
+            ("status", [], 0),
+        ]:
+            with self.subTest(action=action), contextlib.redirect_stdout(io.StringIO()) as captured:
+                self.assertEqual(expected, checkpoint.main([action, *common, *extra]))
+                self.assertNotEqual("PRODUCT_ACCEPTED", json.loads(captured.getvalue()).get("result"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(2, checkpoint.main(["plan", *common, "--profile", "unknown"]))
+
+    def test_default_profile_location_and_script_entry(self):
+        folder = self.root / "scripts"
+        folder.mkdir()
+        (folder / "ci-checkpoint.json").write_text(json.dumps(self.config))
+        self.commit()
+        with patch.object(checkpoint, "__file__", str(folder / "programstart_ci_checkpoint.py")):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    0, checkpoint.main(["plan", "--root", str(self.root), "--profile", "source", "--base", self.base])
+                )
+        with patch.object(sys, "argv", [str(SCRIPT), "dispatch", "--base", self.base]):
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as caught:
+                runpy.run_path(str(SCRIPT), run_name="__main__")
+            self.assertEqual(2, caught.exception.code)
+
     def test_dispatch_is_unconditionally_held_without_a_network_client(self):
         with contextlib.redirect_stdout(io.StringIO()) as captured:
             code = checkpoint.main(["dispatch", "--root", str(self.root), "--base", self.base])
@@ -285,10 +362,7 @@ class WorkflowHoldTests(unittest.TestCase):
         checker = HERE / "programstart_ci_workflow_holds.py"
         if not checker.exists():
             checker = HERE.parent / "scripts/programstart_ci_workflow_holds.py"
-        spec = importlib.util.spec_from_file_location("workflow_hold_checker", checker)
-        assert spec is not None and spec.loader is not None
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        module = importlib.import_module(SCRIPT.parent.name + ".programstart_ci_workflow_holds")
         valid = (
             "on:\n  workflow_dispatch:\njobs:\n  matrix:\n    if: false\n"
             "    strategy:\n      matrix:\n        os: [ubuntu-24.04, windows-latest]\n"
@@ -298,7 +372,7 @@ class WorkflowHoldTests(unittest.TestCase):
         for bad in [valid + "on: {push: {}}\n", valid.replace("    if: false", "    if: false\n    if: true")]:
             with self.subTest(duplicate=bad), self.assertRaises(ValueError):
                 module.validate_text(bad)
-        with self.assertRaises(Exception):
+        with self.assertRaises(module.yaml.constructor.ConstructorError):
             module.validate_text("!!python/object/apply:os.system ['echo unsafe']")
         for bad in [
             valid.replace("workflow_dispatch:", "push:"),

@@ -315,5 +315,5 @@ def test_runtime_internal_directory_alias_is_bound(tmp_path):
 def test_invalid_source_pull_request_rejects_before_execution(tmp_path, pull_request):
     with pytest.raises(ValueError, match="positive native pull-request identity"):
         verifier.run_isolated(
-            tmp_path, tmp_path, tmp_path, tmp_path, tmp_path, tmp_path, "fixture", None, pull_request=pull_request
+            tmp_path, tmp_path, tmp_path, tmp_path, tmp_path, tmp_path, "fixture", result().binding, pull_request=pull_request
         )

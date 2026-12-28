@@ -37,7 +37,13 @@ class Binding:
     def validate(self):
         if self.repository != REPOSITORY or self.repository_id != REPOSITORY_ID or self.pr != 282:
             raise ValueError("fixed PROGRAMSTART qualification target required")
-        for value, size in [(self.head, 40), (self.base, 40), (self.recipe_sha256, 64), (self.environment_sha256, 64)]:
+        for value, size in [
+            (self.head, 40),
+            (self.base, 40),
+            (self.recipe_sha256, 64),
+            (self.environment_sha256, 64),
+            (self.verifier_sha256, 64),
+        ]:
             if not re.fullmatch("[a-f0-9]{" + str(size) + "}", value):
                 raise ValueError("exact source, recipe and environment digests required")
 
@@ -243,13 +249,15 @@ def run_isolated(
     }
     receipt = Receipt(state, operation_id, digest(binding.__dict__))
     receipt.prepare(target="source-only:PROGRAMSTART/282/isolated-verification")
-    save_record(
-        receipt.folder / "dispatch-intent.json", {"binding": binding.__dict__, "command": command, "operation_id": operation_id}
-    )
     logfile = receipt.folder / "worker.log"
 
     # Original receipt and log are outside every candidate-visible mount.
     def effect():
+        # Receipt.dispatch holds the original lock and rejects replay before this effect.
+        save_record(
+            receipt.folder / "dispatch-intent.json",
+            {"binding": binding.__dict__, "command": command, "operation_id": operation_id},
+        )
         with logfile.open("xb") as log:
             return subprocess.run(
                 command, env=env, stdout=log, stderr=subprocess.STDOUT, close_fds=True, timeout=timeout + 30, check=False

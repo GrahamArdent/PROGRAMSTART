@@ -66,6 +66,8 @@ def test_runtime_and_file_guards(tmp_path):
         verifier.Binding("bad", BASE, "c" * 64, "d" * 64, "f" * 64).validate()
     with pytest.raises(ValueError):
         replace(result().binding, pr=1).validate()
+    with pytest.raises(ValueError):
+        replace(result().binding, verifier_sha256="bad").validate()
 
 
 def execution_fixture(tmp_path, monkeypatch):
@@ -111,6 +113,7 @@ def test_control_receipt_is_outside_worker_and_original_cannot_replay(tmp_path, 
     with pytest.raises(RuntimeError):
         verifier.run_isolated(*args, timeout=30)
     assert len(calls) == 1
+    assert json.loads((folder / "dispatch-intent.json").read_text()) == intent
 
 
 @pytest.mark.parametrize("attack", ["recipe", "runtime", "verifier", "head", "dirty", "bus", "overlap"])
@@ -254,3 +257,26 @@ def test_sandbox_missing_runtime_and_foreign_interpreter_hold(tmp_path, monkeypa
         verifier.sandbox_command(work, recipe, python, env, tmp_path / "absent", 30)
     with pytest.raises(ValueError):
         verifier.sandbox_command(work, recipe, tmp_path / "outside", env, prefix, 30)
+
+
+def test_intent_write_failure_prevents_worker_and_replay_preserves_original(tmp_path, monkeypatch):
+    import json
+    from scripts.programstart_operation_receipts import _save
+
+    args, calls = execution_fixture(tmp_path, monkeypatch)
+    folder = args[5] / "requests/source-fixture"
+
+    def fail_intent(path, data):
+        if path.name == "dispatch-intent.json":
+            raise OSError("intent fsync failed")
+        _save(path, data)
+
+    monkeypatch.setattr(verifier, "save_record", fail_intent)
+    with pytest.raises(OSError):
+        verifier.run_isolated(*args, timeout=30)
+    assert not calls
+    assert json.loads((folder / "operation-receipt.json").read_text())["state"] == "UNKNOWN"
+    monkeypatch.setattr(verifier, "save_record", _save)
+    with pytest.raises(RuntimeError):
+        verifier.run_isolated(*args, timeout=30)
+    assert not calls and not (folder / "dispatch-intent.json").exists()

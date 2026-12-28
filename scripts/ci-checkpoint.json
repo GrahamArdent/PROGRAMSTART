@@ -52,7 +52,8 @@
         "tests/test_prompt_compliance.py",
         "scripts/programstart_actions_policy.py",
         "tests/test_programstart_actions_policy.py",
-        "scripts/hooks/pre-push"
+        "scripts/hooks/pre-push",
+        "tests/test_programstart_project_factory.py"
       ],
       "environment_commands": [
         [

@@ -47,14 +47,23 @@ def validate_text(text):
     return list(jobs)
 
 
-def check(root, include_templates=False):
+def check(root, include_templates=False, allow_empty=False):
     directories = [root / ".github/workflows"]
     if include_templates:
         directories.append(root / "templates/github-workflows")
     files = sorted(path for directory in directories for path in directory.glob("*.y*ml"))
-    if not files:
+    if not files and not allow_empty:
         raise ValueError("no workflows found")
     return {str(path.relative_to(root)): validate_text(path.read_text()) for path in files}
+
+
+def problems(root, include_templates=False):
+    """The existing validator/publication gate permits zero workflows, never unheld ones."""
+    try:
+        check(root, include_templates=include_templates, allow_empty=True)
+    except (OSError, ValueError, yaml.YAMLError):
+        return ["Hosted Actions policy: every workflow must be valid, manual-only and explicitly held."]
+    return []
 
 
 def main():

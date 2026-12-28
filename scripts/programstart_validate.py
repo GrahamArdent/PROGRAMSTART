@@ -85,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
         "--check",
         choices=[
             "all",
+            "ci-actions",
             "required-files",
             "metadata",
             "engineering-ready",
@@ -193,6 +194,8 @@ def main(argv: list[str] | None = None) -> int:
         problems.extend(placeholder_problems)
         warnings.extend(placeholder_warnings)
         warnings.extend(validate_core.validate_file_hygiene(registry))
+    elif args.check == "ci-actions":
+        problems.extend(validate_core.ci_problems(workspace_path("."), include_templates=True))
     elif args.check == "required-files":
         problems.extend(validate_core.validate_registry(registry))
         problems.extend(validate_core.validate_required_files(registry, sf))

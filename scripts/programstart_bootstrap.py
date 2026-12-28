@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 try:
+    from .programstart_ci_workflow_holds import check as check_ci_holds
     from .programstart_common import (
         create_default_workflow_state,
         load_registry,
@@ -18,6 +19,8 @@ try:
         write_json,
     )
 except ImportError:
+    from programstart_ci_workflow_holds import check as check_ci_holds
+
     from programstart_common import (
         create_default_workflow_state,
         load_registry,
@@ -461,6 +464,21 @@ observed facts distinct. Justify information needs by outcome/decision/constrain
 including meaning, source, identity/units, consumers and safe missing-data behavior.
 Trace complete journeys and their shared state; format validity alone is insufficient.
 
+## Before using GitHub Actions
+
+Hosted Actions starts blocked for every new project. No workflow, trigger or matrix
+is authorized by scaffolding. Keep supplied jobs held and use the project's own
+local recipe first. Before source publication run `{command} validate --check ci-actions` and the
+project-owned publication recipe. The shared check rejects automatic or unheld
+workflows; it does not substitute for application tests.
+Before any later hosted activation, retain the purpose, exact candidate/local receipt,
+required jobs, expected cost and hard maximum, current owner/account admission,
+existing original-run lookup and shared budget claim in the project's existing
+owners/receipts. Unknown or missing evidence holds. Use docs/CI_CHECKPOINT.md in
+the pinned PROGRAMSTART source for the common contract; do not copy factory test
+matrices into leaf projects without a demonstrated requirement. Local success is
+not hosted/product acceptance. Direct APIs and older runtimes are not intercepted.
+
 ## Change and completion boundaries
 
 Reconcile canonical owners before dependent changes. Identify affected evidence and
@@ -557,6 +575,8 @@ def bootstrap_repository(
             + "\n",
             dry_run,
         )
+    if not dry_run:
+        check_ci_holds(destination_root, include_templates=True, allow_empty=True)
     initialize_git_repository(destination_root, dry_run)
 
 

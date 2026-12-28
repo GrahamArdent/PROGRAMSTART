@@ -12,6 +12,7 @@ dependencies = [
   "filelock>=3.0",
   "jsonschema>=4.26,<5",
   "pydantic>=2.0",
+  "PyYAML>=6.0.3,<7",
 ]
 keywords = ["planning", "workflow", "automation", "PROGRAMBUILD", "stage-gate"]
 classifiers = [

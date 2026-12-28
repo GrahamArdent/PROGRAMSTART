@@ -73,3 +73,39 @@ does not intercept direct GitHub APIs, other branches/defaults, repository
 settings, billing, other projects or existing installed consumers. Source-only
 adapters do not activate themselves. Preserve Controller #648, its originals,
 ae54 and the held pair, and preserve GCRM's useful original run 52187674136.
+
+## Future-project scrutiny — owner decision December 28, 2026
+
+Use one common checkpoint/Actions policy and each project's own local recipes.
+Prefer the existing methodology-only bootstrap for leaf apps that do not need
+factory development tooling. No Actions workflow is also a valid zero-spend
+starting state. Full bootstrap remains available when its tooling is actually
+needed; it never grants automatic matrix execution.
+
+The same workflow checker now runs at full and lean bootstrap completion,
+PROGRAMBUILD attachment, post-scaffold factory creation, the native local
+GitHub creation helper, ordinary rule/all validation and the existing read-only
+publication gate. It permits zero workflow files and rejects any automatic
+trigger, unheld job, invalid YAML or bypass workflow. This does not add another
+queue, scheduler, registry, receipt ledger or spending authority.
+
+Before future hosted use, existing project owners must record why local proof is
+insufficient, exact candidate/receipt, selected required jobs and platforms,
+expected normal cost and hard maximum, fresh cumulative budget including
+outstanding work, the existing owner-native shared claim, and original-run
+reuse/recovery. Missing or unknown admission means hold. Account spending blocks
+remain absolute. An unsigned local file is not owner-native budget proof.
+
+These source changes must be adopted into the actual generator/runtime before
+new projects inherit them. Direct GitHub/API writes, old installed pins, native
+mailbox content publishers and third-party integrations are not mechanically
+intercepted by the local guard. Their existing owner must qualify the same
+pre-publication boundary before they can claim this coverage. Keep Actions held
+on those routes until that is demonstrated. Do not claim account-wide enforcement
+or alter account/repository permissions as part of this source-only change.
+
+The target-local check is `programstart target --repo PROJECT validate --check
+ci-actions` from the accepted runtime. Full projects can run `programstart validate
+--check ci-actions`. This checks the selected project, including newly added
+workflows, without pulling factory suites into a lean application. Status/read-only
+inspection remains available while publication is held.

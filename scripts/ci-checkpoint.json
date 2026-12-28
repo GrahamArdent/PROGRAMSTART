@@ -34,7 +34,18 @@
         "tests/test_bootstrap_workflow_templates.py",
         "pyproject.toml",
         "tests/test_programstart_ci_workflow_holds.py",
-        "tests/test_external_change_maintenance_contract.py"
+        "tests/test_external_change_maintenance_contract.py",
+        "scripts/programstart_bootstrap.py",
+        "scripts/programstart_bootstrap_methodology.py",
+        "scripts/programstart_attach.py",
+        "scripts/programstart_create.py",
+        "scripts/programstart_create_core.py",
+        "scripts/check_publication_hooks.py",
+        "scripts/programstart_validate_core.py",
+        "uv.lock",
+        "requirements.txt",
+        "scripts/programstart_validate.py",
+        "scripts/programstart_target.py"
       ],
       "environment_commands": [
         [

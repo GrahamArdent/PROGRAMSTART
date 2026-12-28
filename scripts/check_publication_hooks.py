@@ -12,6 +12,12 @@ from pathlib import Path
 
 import yaml
 
+try:
+    from .programstart_ci_workflow_holds import check as check_ci_holds
+except ImportError:
+    from programstart_ci_workflow_holds import check as check_ci_holds
+
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -42,6 +48,7 @@ def check_text(paths: list[str]) -> None:
 
 def run_readonly_hooks(paths: list[str]) -> None:
     """Use the same pinned policies with fixers in check mode and a private baseline."""
+    check_ci_holds(ROOT, include_templates=True, allow_empty=True)
     check_text(paths)
     policy = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text())
     git_dir = subprocess.check_output(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT).decode().strip()

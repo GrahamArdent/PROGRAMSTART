@@ -27,8 +27,18 @@ if ! clean; then
     echo "pre-push: candidate must be clean, including untracked files." >&2
     exit 1
 fi
+# Verify the actual destination, not a different origin alias; this never enables Actions.
+if ! uv run python -m scripts.programstart_actions_policy verify-url --remote-url "$2"; then
+    echo "pre-push: native Actions-disable readback failed; publication held." >&2
+    exit 1
+fi
 echo "pre-push: running repository local confidence gate for $head" >&2
-if ! uv run nox -s gate_safe; then
+# Git exports repository-local variables in linked-worktree hooks. The gate's
+# own Git fixtures must discover their own repositories (git-githooks contract).
+if ! (
+    for variable in $(git rev-parse --local-env-vars); do unset "$variable"; done
+    uv run nox -s gate_safe
+); then
     echo "pre-push: local confidence gate failed; fix the failure before pushing." >&2
     exit 1
 fi

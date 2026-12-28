@@ -20,6 +20,7 @@ try:
         sanitize_bootstrapped_secrets_baseline,
         stamp_bootstrapped_registry,
     )
+    from .programstart_ci_workflow_holds import check as check_ci_holds
     from .programstart_common import (
         create_default_workflow_state,
         load_registry,
@@ -40,6 +41,7 @@ except ImportError:
         sanitize_bootstrapped_secrets_baseline,
         stamp_bootstrapped_registry,
     )
+    from programstart_ci_workflow_holds import check as check_ci_holds
 
     from programstart_common import (
         create_default_workflow_state,
@@ -215,6 +217,7 @@ def attach_programbuild(
     refresh_secrets_baseline(destination_root, dry_run)
 
     if not dry_run:
+        check_ci_holds(destination_root, include_templates=True, allow_empty=True)
         _write_manifest(destination_root, copied)
 
 

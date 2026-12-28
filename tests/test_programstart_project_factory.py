@@ -358,16 +358,31 @@ def test_create_can_request_github_repo_creation(monkeypatch, tmp_path: Path, ca
     destination = tmp_path / "created-gh"
     commands: list[list[str]] = []
 
-    def fake_run(command, cwd=None, check=None, capture_output=None, text=None):
+    enabled = True
+
+    def fake_run(command, cwd=None, check=None, capture_output=None, text=None, input=None):
+        nonlocal enabled
         commands.append(command)
 
         class Result:
             returncode = 0
+            stdout = ""
 
         if command[0] == "git":
             assert cwd is not None
             (Path(cwd) / ".git").mkdir(exist_ok=True)
-        return Result()
+        result = Result()
+        if command[:2] == ["gh", "api"]:
+            if command[4].endswith("/actions/permissions"):
+                if command[3] == "PUT":
+                    assert isinstance(input, str)
+                    assert json.loads(input) == {"enabled": False}
+                    enabled = False
+                else:
+                    result.stdout = json.dumps({"enabled": enabled})
+            else:
+                result.stdout = json.dumps({"id": 123, "full_name": "acme/factory-github", "permissions": {"admin": True}})
+        return result
 
     monkeypatch.setattr("scripts.programstart_bootstrap.shutil.which", lambda name: name)
     monkeypatch.setattr("scripts.programstart_bootstrap.subprocess.run", fake_run)
@@ -394,6 +409,9 @@ def test_create_can_request_github_repo_creation(monkeypatch, tmp_path: Path, ca
     assert result == 0
     assert any(command[:3] == ["gh", "repo", "create"] for command in commands)
     assert "Created GitHub repo acme/factory-github" in out
+
+    assert enabled is False
+    assert sum(command[:4] == ["gh", "api", "--method", "PUT"] for command in commands) == 1
 
 
 def test_create_can_provision_neon_and_hydrate_env(monkeypatch, tmp_path: Path, capsys) -> None:

@@ -252,3 +252,30 @@ Authority: Canonical for project decision history
 - ADR triage: Existing DEC-023 / ADR-0026 convergence and owner-routed durability
   are operationalized; no new architecture, schema or authority is introduced.
 - Evidence: docs/acceptance/observations/2026-11-16-changed-path-walkthrough.md.
+
+### DEC-027 — Held Actions and admitted native source acceptance
+
+- Authority: Graham's December28,2026 explicit release-adoption and PROGRAMSTART
+  gate-migration instruction; Actions must remain disabled, preserving Controller648
+  and useful GCRM run52187674136.
+- Decision: Adopt the existing held-workflow/checkpoint and native disable/readback
+  source through PR283. Accept EN Local Acceptance from dedicated App6436167 as
+  PROGRAMSTART's source merge check after exact-candidate native verification.
+  Preserve strict up-to-date, administrator, review and force-push/deletion policy.
+- Evidence: Native PR282 success161933894026 and expected failure161931798630,
+  exact App/installation198629336/PROGRAMSTART-only scope, single creation and
+  completion per logical check, and cold lost-ack recovery with no duplicate run.
+  PR283's changed source requires its own current full local/native acceptance.
+- Scope: Linux deterministic source acceptance through the pinned, application-owned
+  EN caller. The existing verifier, receipts and App client remain the mechanism;
+  no Controller dispatch, privileged installer, queue or scheduler is introduced.
+  Accepted code is not independent-host, browser, product or deployment proof.
+- Spending: All real workflows/templates remain manual-only with literal false job
+  holds; checkpoint dispatch always refuses and native repository Actions is disabled.
+  This zero-spend policy is enforced denial, not positive hosted budget admission.
+  Nonzero hosted use remains unavailable until the existing owner-native cumulative
+  budget/claim and original-run recovery are integrated and qualified. No unsigned
+  local budget flag, spending-limit reset or manual click grants that permission.
+- Rollback: Retain original required-check policy and original native receipts.
+  Recover an uncertain setting/merge through the original effect before retry.
+  Do not enable Actions or weaken unrelated protection as a recovery action.

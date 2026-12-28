@@ -1,0 +1,285 @@
+"""Repository-owned local batch checkpoints. No network, dispatch, merge or install.
+
+Adapted from resume-creator-v6/scripts/ci_checkpoint.py at
+fd6646448336448ae5387e1015ba215ac0b7ad45. Receipts are unsigned local
+attestations, stored in the existing Git metadata checkpoint directory.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import re
+import signal
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+SCHEMA = "programstart.ci-checkpoint.v1"
+MAX_AGE = 86400
+
+
+class Hold(ValueError):
+    """A missing or invalid prerequisite; never a successful qualification."""
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", *args], cwd=root, text=True, stderr=subprocess.PIPE).strip()
+
+
+def safe_file(root, relative):
+    if not isinstance(relative, str) or Path(relative).is_absolute() or ".." in Path(relative).parts:
+        raise Hold("unsafe relative path")
+    path = root / relative
+    if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+        raise Hold("symlink or escaping path")
+    return path
+
+
+def load_config(root, config):
+    config_path = safe_file(root, config)
+    data = json.loads(config_path.read_text())
+    if data.get("schema") != SCHEMA or not re.fullmatch(r"[\w.-]+/[\w.-]+", data.get("repository") or ""):
+        raise Hold("owner must configure the exact repository")
+    remote = git(root, "remote", "get-url", "origin")
+    if remote not in {"https://github.com/" + data["repository"] + ".git", "git@github.com:" + data["repository"] + ".git"}:
+        raise Hold("repository does not match origin")
+    if data.get("hosted_mode") != "HELD_SOURCE_ONLY":
+        raise Hold("this rollout cannot enable hosted execution")
+    return data
+
+
+def clean(root):
+    if git(root, "status", "--porcelain", "--untracked-files=normal"):
+        raise Hold("candidate is dirty")
+    branch = git(root, "symbolic-ref", "--quiet", "--short", "HEAD")
+    if branch in {"main", "master"}:
+        raise Hold("qualify a named isolated candidate branch")
+
+
+def binding(root, config, profile, base):
+    clean(root)
+    data = load_config(root, config)
+    if profile not in data["profiles"]:
+        raise Hold("unknown profile")
+    if not re.fullmatch(r"[0-9a-f]{40}", base):
+        raise Hold("base must be an exact commit")
+    subprocess.run(["git", "merge-base", "--is-ancestor", base, "HEAD"], cwd=root, check=True, capture_output=True)
+    spec = data["profiles"][profile]
+    changed = git(root, "diff", "--name-only", base, "HEAD").splitlines()
+    if not changed:
+        raise Hold("empty batch is not a checkpoint")
+    allowed = spec.get("allowed_paths")
+    if allowed is not None and any(path not in allowed for path in changed):
+        raise Hold("impact exceeds this profile; use the owner full profile")
+    gates = spec.get("gates", [])
+    if not gates or len({g["name"] for g in gates}) != len(gates):
+        raise Hold("required gates must be nonempty and unique")
+    for gate in gates:
+        if not re.fullmatch(r"[a-z0-9-]{1,64}", gate["name"]):
+            raise Hold("invalid gate name")
+        if (
+            not isinstance(gate.get("argv"), list)
+            or not gate["argv"]
+            or any(not isinstance(s, str) or not s for s in gate["argv"])
+        ):
+            raise Hold("gate needs a command argument list")
+        if type(gate.get("timeout_seconds")) is not int or not 0 < gate["timeout_seconds"] <= 7200:
+            raise Hold("gate needs a bounded timeout")
+    policy_files = set(data["policy_files"]) | {config}
+    policy_files.update(
+        str(p.relative_to(root))
+        for directory in (".github/workflows", "templates/github-workflows")
+        for p in (root / directory).glob("*.y*ml")
+    )
+    policies = {name: hashlib.sha256(safe_file(root, name).read_bytes()).hexdigest() for name in sorted(policy_files)}
+    environment = {"system": platform.platform(), "python": sys.version, "executable": sys.executable}
+    for command in spec.get("environment_commands", []):
+        result = subprocess.run(command, cwd=root, check=True, capture_output=True, text=True, timeout=15)
+        environment[json.dumps(command)] = result.stdout + result.stderr
+    return {
+        "repository": data["repository"],
+        "head_sha": git(root, "rev-parse", "HEAD"),
+        "base_sha": base,
+        "profile": profile,
+        "boundary": spec["boundary"],
+        "policy_sha256": digest(policies),
+        "environment_sha256": digest(environment),
+        "selection_sha256": digest(gates),
+        "required": [gate["name"] for gate in gates],
+        "changed_paths": changed,
+    }, spec
+
+
+def metadata(root):
+    return Path(git(root, "rev-parse", "--absolute-git-dir")) / "ci-checkpoints"
+
+
+def receipt_path(root, identity):
+    return metadata(root) / (digest(identity) + ".json")
+
+
+def atomic_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + "." + str(os.getpid()) + ".tmp")
+    with temporary.open("x") as stream:
+        json.dump(value, stream, indent=2, sort_keys=True)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(temporary, path)
+
+
+@contextmanager
+def exclusive(root):
+    # The exclusive claim remains after an interrupted writer. Never delete a
+    # possibly live claim automatically; reconcile its original PID/receipt.
+    path = metadata(root) / "qualification.claim"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x") as stream:
+            json.dump({"pid": os.getpid(), "started_at": time.time()}, stream)
+    except FileExistsError as error:
+        raise Hold("original qualification claim exists; reconcile it before retry") from error
+    try:
+        yield
+    finally:
+        path.unlink()
+
+
+def verify_receipt(root, identity, receipt, now=None):
+    now = time.time() if now is None else now
+    if receipt.get("schema") != SCHEMA or receipt.get("identity") != identity or receipt.get("result") != "LOCAL_QUALIFIED":
+        raise Hold("receipt identity or outcome mismatch")
+    age = now - receipt.get("qualified_at", 0)
+    if not 0 <= age <= MAX_AGE:
+        raise Hold("receipt stale or from future")
+    gates = receipt.get("gates", [])
+    if [gate.get("name") for gate in gates] != identity["required"]:
+        raise Hold("required gate missing, duplicated or reordered")
+    for gate in gates:
+        if gate.get("exit_code") != 0 or gate.get("status") != "PASSED":
+            raise Hold("failed/skipped/unknown required gate")
+        name = gate.get("log", "")
+        if not re.fullmatch(r"[0-9a-f]{64}/[a-z0-9-]{1,64}\.log", name):
+            raise Hold("unsafe log path")
+        log = safe_file(metadata(root), name)
+        if hashlib.sha256(log.read_bytes()).hexdigest() != gate.get("log_sha256"):
+            raise Hold("log integrity mismatch")
+    return receipt
+
+
+def run_gate(root, gate, path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    started = time.time()
+    with path.open("wb") as stream:
+        process = subprocess.Popen(gate["argv"], cwd=root, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            code = process.wait(timeout=gate["timeout_seconds"])
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+            code = 124
+    return {
+        "name": gate["name"],
+        "argv": gate["argv"],
+        "exit_code": code,
+        "status": "PASSED" if code == 0 else "FAILED",
+        "elapsed_seconds": time.time() - started,
+        "log": str(path.relative_to(metadata(root))),
+        "log_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+    }
+
+
+def qualify(root, config, profile, base, batch, scope):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", batch) or not scope.strip() or len(scope) > 2000:
+        raise Hold("bounded batch and scope are required")
+    with exclusive(root):
+        identity, spec = binding(root, config, profile, base)
+        path = receipt_path(root, identity)
+        if path.exists():
+            prior = json.loads(path.read_text())
+            verify_receipt(root, identity, prior)
+            if prior.get("batch") != batch or prior.get("scope") != scope:
+                raise Hold("reuse the original batch and scope")
+            return prior, True
+        record = {
+            "schema": SCHEMA,
+            "identity": identity,
+            "batch": batch,
+            "scope": scope,
+            "result": "IN_PROGRESS",
+            "gates": [],
+            "hosted": "HELD_SOURCE_ONLY",
+            "dispatch_performed": False,
+        }
+        atomic_json(path, record)
+        for gate in spec["gates"]:
+            result = run_gate(root, gate, metadata(root) / digest(identity) / (gate["name"] + ".log"))
+            record["gates"].append(result)
+            atomic_json(path, record)
+            if result["exit_code"] != 0:
+                record["result"] = "LOCAL_FAILED"
+                atomic_json(path, record)
+                raise Hold("required local gate failed: " + gate["name"])
+        after, _ = binding(root, config, profile, base)
+        if after != identity:
+            raise Hold("candidate or environment changed during qualification")
+        record.update(result="LOCAL_QUALIFIED", qualified_at=time.time())
+        atomic_json(path, record)
+        return record, False
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=["plan", "qualify", "status", "dispatch"])
+    parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--config", default=None)
+    parser.add_argument("--profile", default="checkpoint-source")
+    parser.add_argument("--base", required=True)
+    parser.add_argument("--batch")
+    parser.add_argument("--scope")
+    args = parser.parse_args(argv)
+    try:
+        # No GH API or workflow command exists in this local-only rollout.
+        if args.command == "dispatch":
+            print(json.dumps({"result": "HOLD", "reason": "HOSTED_ACTIONS_BLOCKED", "dispatch_performed": False}))
+            return 2
+        if args.config is None:
+            args.config = str(Path(__file__).resolve().parent.relative_to(args.root.resolve()) / "ci-checkpoint.json")
+        identity, spec = binding(args.root, args.config, args.profile, args.base)
+        if args.command == "plan":
+            output = {"identity": identity, "gates": spec["gates"], "hosted": "HELD_SOURCE_ONLY"}
+        elif args.command == "qualify":
+            if args.batch is None or args.scope is None:
+                raise Hold("batch and scope are required")
+            receipt, reused = qualify(args.root, args.config, args.profile, args.base, args.batch, args.scope)
+            output = {
+                "result": receipt["result"],
+                "boundary": identity["boundary"],
+                "reused": reused,
+                "receipt": str(receipt_path(args.root, identity)),
+                "hosted": "HELD_SOURCE_ONLY",
+                "dispatch_performed": False,
+            }
+        else:
+            receipt = json.loads(receipt_path(args.root, identity).read_text())
+            verify_receipt(args.root, identity, receipt)
+            output = {"result": receipt["result"], "boundary": identity["boundary"], "hosted": "HELD_SOURCE_ONLY"}
+        print(json.dumps(output, indent=2, sort_keys=True))
+        return 0
+    except (Hold, OSError, KeyError, TypeError, subprocess.SubprocessError, json.JSONDecodeError) as error:
+        print(json.dumps({"result": "HOLD", "reason": str(error), "dispatch_performed": False}))
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

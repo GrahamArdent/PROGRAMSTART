@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 try:
+    from .programstart_ci_workflow_holds import check as check_ci_holds
     from . import programstart_create_core as create_core
     from . import programstart_create_output as create_output
     from .programstart_common import warn_direct_script_invocation
@@ -16,6 +17,7 @@ try:
     from .programstart_recommend import build_generated_prompt, build_recommendation
     from .programstart_starter_scaffold import build_starter_scaffold_plan, write_starter_scaffold
 except ImportError:
+    from programstart_ci_workflow_holds import check as check_ci_holds
     import programstart_create_core as create_core
     import programstart_create_output as create_output
     from programstart_common import warn_direct_script_invocation
@@ -216,6 +218,7 @@ def main(argv: list[str] | None = None) -> int:
             project_name=args.project_name,
             recommendation=recommendation,
         )
+        check_ci_holds(destination_root, include_templates=True, allow_empty=True)
         provisioning_results: list[dict[str, object]] | None = None
         if args.create_github_repo:
             try:

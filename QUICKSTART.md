@@ -358,3 +358,25 @@ origin/main (or an explicitly selected PUBLICATION_BASE), not just an empty
 working-tree diff. Fetch the actual accepted base before publication. Missing
 base context fails closed. Bootstrap assets and explicit coverage registration
 retain the read-only helper without changing the shared durable-receipt validator.
+
+## Review Actions before spending
+
+New projects start with no hosted entitlement. Prefer methodology-only generation
+when a leaf app does not need PROGRAMSTART's factory tooling. Full generation keeps
+its workflow jobs manual-only and held. Before workflow publication, use
+`programstart validate --check ci-actions` for a full project, or
+`programstart target --repo PROJECT validate --check ci-actions` from the accepted
+runtime for a lean project, then run the project-owned publication recipe.
+
+Keep the account block intact. Future hosted activation requires an existing
+owner-native budget/admission/original-run decision, not just a local pass. The
+provider backstop is GitHub's native Actions-disabled repository setting before
+a new project's first workflow publication; its owner route/readback still needs
+qualification. See docs/CI_CHECKPOINT.md. These source checks do not alter provider
+settings, old runtime pins, direct APIs or Controller/installation gates.
+
+The native policy adapter is scripts/programstart_actions_policy.py. The local
+creator calls its receipted disable/readback after repository creation; the
+pre-push hook verifies the actual destination URL before the confidence gate.
+No adapter enables Actions or bypasses a required hosted check. A blocked native
+merge remains blocked even when local source validation succeeds.

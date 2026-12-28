@@ -1,0 +1,43 @@
+{
+  "schema": "programstart.ci-checkpoint.v1",
+  "repository": null,
+  "hosted_mode": "HELD_SOURCE_ONLY",
+  "policy_files": [
+    "scripts/programstart_ci_checkpoint.py",
+    "scripts/programstart_ci_workflow_holds.py",
+    "tests/test_programstart_ci_checkpoint.py",
+    "AGENTS.md",
+    "docs/CI_CHECKPOINT.md"
+  ],
+  "profiles": {
+    "checkpoint-source": {
+      "boundary": "CHECKPOINT_SOURCE_ONLY",
+      "allowed_paths": [],
+      "environment_commands": [
+        [
+          "python3",
+          "--version"
+        ]
+      ],
+      "gates": [
+        {
+          "name": "checkpoint-behavior",
+          "argv": [
+            "python3",
+            "tests/test_programstart_ci_checkpoint.py"
+          ],
+          "timeout_seconds": 180
+        },
+        {
+          "name": "held-workflows",
+          "argv": [
+            "python3",
+            "scripts/programstart_ci_workflow_holds.py",
+            "--include-templates"
+          ],
+          "timeout_seconds": 30
+        }
+      ]
+    }
+  }
+}

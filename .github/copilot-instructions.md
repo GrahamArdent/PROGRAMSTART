@@ -80,7 +80,7 @@ Before publishing a commit, push, PR update, or equivalent remote mutation, foll
 - Run deterministic preparation before publication. If a deterministic tool modifies files, inspect and incorporate the appropriate changes, then rerun the affected gate. Autonomous auto-fix is bounded to two mutation passes before diagnosis.
 - Run the repository-defined pre-push/publication confidence gate when an executable candidate workspace is available.
 - Git CLI hooks are enforcement only for Git paths that actually invoke them. API/connector publication paths bypass Git hooks and MUST run equivalent candidate validation explicitly when an executable candidate surface exists.
-- If an API/connector path cannot execute the repository contract, record that limitation and do not claim local/pre-push validation. GitHub Actions remains the independent authoritative verifier.
+- If an API/connector path cannot execute the repository contract, record that limitation and do not claim local/pre-push validation. The owning remote verifier supplies authoritative source acceptance. Under DEC-027,\n  PROGRAMSTART uses the admitted EN Local Acceptance check from App6436167 while\n  Actions remains disabled. Browser/product/release proof remains separately required.
 - Never suppress, waive, relabel, or auto-commit around a genuine semantic, test, schema, security, dependency, build, or runtime failure merely to obtain green CI.
 
 ## Preferred Commands / Enforcement
@@ -129,3 +129,33 @@ publication base, and strict docs build. Browser outcome proof remains in the
 independent full CI/smoke workflows on supported runners; local success does not
 certify browser, release or product acceptance. API/connector writes still bypass
 Git hooks and require explicit candidate validation under the existing contract.
+
+## Hosted Actions scrutiny for future projects
+
+Before initial workflow publication, run the shared target-local `validate --check
+ci-actions` and the project's own publication recipe. Full/all validation and the
+existing read-only publication gate use that same checker. Generated workflows stay
+manual-only and held; methodology-only projects can begin with no workflows. Never
+copy factory test matrices into a leaf project merely to look standardized.
+
+Before later hosted use, retain the actual purpose, exact local receipt/candidate,
+required job set, expected cost and hard maximum, fresh cumulative budget including
+outstanding work, original-run reuse/recovery and existing owner-native shared
+admission claim. Unknown or missing evidence holds. Reuse existing receipts and
+Controller/Compute admission; no new queue, scheduler or spending authority.
+
+Use GitHub's native repository Actions-disabled control as the provider backstop
+for new projects before their first workflow content publication, through the
+existing creation/publication owner's admitted administration route. Creation alone
+is not Actions eligibility. Retain independent disabled-state readback; uncertain
+settings effects recover their original operation instead of being replayed. That
+provider integration is not implemented or activated by the local source checker.
+Old installed pins and direct/API publishers must qualify this boundary before
+claiming coverage. No source rule or manual trigger supplies spending permission.
+See docs/CI_CHECKPOINT.md for the current local implementation and proof limits.
+
+The native policy adapter is scripts/programstart_actions_policy.py. The local
+creator calls its receipted disable/readback after repository creation; the
+pre-push hook verifies the actual destination URL before the confidence gate.
+No adapter enables Actions or bypasses a required hosted check. A blocked native
+merge remains blocked even when local source validation succeeds.

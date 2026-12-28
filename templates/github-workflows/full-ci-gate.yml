@@ -3,12 +3,13 @@ name: Full CI Gate (Manual)
 on:
   workflow_dispatch:
 
+
 permissions:
   contents: read
 
 concurrency:
   group: full-ci-gate-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -17,6 +18,7 @@ env:
 
 jobs:
   full-gate:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 60
 
@@ -88,6 +90,7 @@ jobs:
           if-no-files-found: ignore
 
   compatibility-smoke:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:

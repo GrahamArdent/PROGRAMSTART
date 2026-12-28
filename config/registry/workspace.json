@@ -439,7 +439,14 @@
       "templates/ci-checkpoint-profile.json",
       "tests/test_programstart_ci_workflow_holds.py",
       "scripts/programstart_actions_policy.py",
-      "tests/test_programstart_actions_policy.py"
+      "tests/test_programstart_actions_policy.py",
+      "scripts/programstart_app_publisher.py",
+      "scripts/programstart_isolated_verifier.py",
+      "tests/test_programstart_app_publisher.py",
+      "config/programstart-local-acceptance-app-manifest.json",
+      "config/programstart-local-acceptance-bootstrap.json",
+      "docs/LOCAL_ACCEPTANCE_BOOTSTRAP.md",
+      "tests/test_programstart_isolated_verifier.py"
     ],
     "userjourney_bootstrap_assets": [
       "tests/test_programstart_dashboard_userjourney.py",

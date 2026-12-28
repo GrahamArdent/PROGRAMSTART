@@ -125,3 +125,17 @@ Required strict/admin/review policy survives. Actions stays disabled; every work
 job remains held, dispatch refuses, and no nonzero hosted budget is admitted.
 The normal and recovery caller share EN/disk/kernel/network/GitHub; cold process
 recovery is proven, not host-reboot or off-host disaster recovery.
+
+
+### Keep failure probes off release heads
+
+An intentional failed check can make GitHub report an otherwise qualified source
+head as unstable; the existing guarded merge consumer correctly refuses that state.
+Native qualification check names other than EN Local Acceptance now require the
+actual provider PR to be draft. Normal release publishing remains the fixed named
+source check. Keep retained failure/recovery evidence on its original head; never
+relabel a failed check or manufacture an empty retry commit to obtain clean state.
+Reuse valid original failure proof. If new failure publishing must be qualified,
+use an explicitly owned nonrelease draft target before selecting the release head.
+The operator client should reject an intentional probe on a ready PR before execution;
+the publisher independently refuses its provider consequence as a backstop.

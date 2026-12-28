@@ -47,6 +47,8 @@ class Publisher:
         pr = self.api("GET", "repos/" + REPOSITORY + "/pulls/" + str(self.pull_request))
         ref = self.api("GET", "repos/" + REPOSITORY + "/git/ref/heads/main")
         policy = self.policy_observer()
+        if self.name != Publisher.name and pr.get("draft") is not True:
+            raise PermissionError("intentional qualification checks require a draft pull request")
         if (
             repo["id"] != REPOSITORY_ID
             or pr.get("number") != self.pull_request

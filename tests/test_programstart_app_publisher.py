@@ -29,6 +29,7 @@ class API:
         self.app = 2468
         self.foreign = False
         self.pr = 282
+        self.draft = False
 
     def __call__(self, method, route, body=None):
         self.calls.append((method, route, body))
@@ -38,6 +39,7 @@ class API:
             return {
                 "state": "open",
                 "number": self.pr,
+                "draft": self.draft,
                 "head": {"sha": self.head, "repo": {"id": 1195262978}},
                 "base": {"ref": "main", "repo": {"id": 1195262978}},
             }
@@ -310,3 +312,26 @@ def test_wrong_native_pull_number_never_publishes(tmp_path):
     with pytest.raises(ValueError):
         publisher(tmp_path, wrong).publish(result())
     assert not any(method in {"POST", "PATCH"} for method, _, _ in api.calls)
+
+
+@pytest.mark.parametrize("draft", [False, True])
+def test_intentional_failure_probes_are_restricted_to_draft_pull_requests(tmp_path, draft):
+    class Probe(Publisher):
+        name = "EN Local Acceptance — negative qualification"
+
+    api = API()
+    api.pr = 283
+    api.draft = draft
+    consumer = Probe(
+        api,
+        tmp_path,
+        Admission(2468, 1195262978, True),
+        lambda: {"repository_id": 1195262978, "enabled": False},
+        pull_request=283,
+    )
+    if draft:
+        assert consumer.publish(result(17))["conclusion"] == "failure"
+    else:
+        with pytest.raises(PermissionError, match="draft pull request"):
+            consumer.publish(result(17))
+        assert not any(method in {"POST", "PATCH"} for method, _, _ in api.calls)

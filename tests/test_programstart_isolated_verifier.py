@@ -309,3 +309,11 @@ def test_runtime_internal_directory_alias_is_bound(tmp_path):
     before = verifier.environment_digest(env, prefix)
     (env / "lib").symlink_to(folder, target_is_directory=True)
     assert verifier.environment_digest(env, prefix) != before
+
+
+@pytest.mark.parametrize("pull_request", [0, -1, True, "283"])
+def test_invalid_source_pull_request_rejects_before_execution(tmp_path, pull_request):
+    with pytest.raises(ValueError, match="positive native pull-request identity"):
+        verifier.run_isolated(
+            tmp_path, tmp_path, tmp_path, tmp_path, tmp_path, tmp_path, "fixture", None, pull_request=pull_request
+        )

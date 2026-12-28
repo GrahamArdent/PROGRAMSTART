@@ -227,7 +227,10 @@ def run_isolated(
     binding: Binding,
     *,
     timeout=900,
+    pull_request=282,
 ):
+    if type(pull_request) is not int or pull_request < 1:
+        raise ValueError("positive native pull-request identity required")
     binding.validate()
     if file_digest(Path(__file__)) != binding.verifier_sha256:
         raise ValueError("verifier source differs from admitted bootstrap")
@@ -252,7 +255,7 @@ def run_isolated(
         "DBUS_SESSION_BUS_ADDRESS": "unix:path=" + str(runtime / "bus"),
     }
     receipt = Receipt(state, operation_id, digest(binding.__dict__))
-    receipt.prepare(target="source-only:PROGRAMSTART/282/isolated-verification")
+    receipt.prepare(target=f"source-only:PROGRAMSTART/{pull_request}/isolated-verification")
     logfile = receipt.folder / "worker.log"
 
     # Original receipt and log are outside every candidate-visible mount.

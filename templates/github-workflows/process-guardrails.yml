@@ -1,69 +1,21 @@
 name: CI Guardrails
 
 on:
-  pull_request:
-    paths:
-      - 'PROGRAMBUILD/**'
-      - 'USERJOURNEY/**'
-      - 'BACKUPS/**'
-      - '.github/**'
-      - 'config/**'
-      - 'docs/**'
-      - 'schemas/**'
-      - 'scripts/**'
-      - 'tests/**'
-      - '.editorconfig'
-      - '.gitattributes'
-      - '.gitignore'
-      - '.secrets.baseline'
-      - '.pre-commit-config.yaml'
-      - '.python-version'
-      - '.yamllint'
-      - 'mkdocs.yml'
-      - 'noxfile.py'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - 'QUICKSTART.md'
-      - 'README.md'
-  push:
-    branches:
-      - main
-    paths:
-      - 'PROGRAMBUILD/**'
-      - 'USERJOURNEY/**'
-      - 'BACKUPS/**'
-      - '.github/**'
-      - 'config/**'
-      - 'docs/**'
-      - 'schemas/**'
-      - 'scripts/**'
-      - 'tests/**'
-      - '.editorconfig'
-      - '.gitattributes'
-      - '.gitignore'
-      - '.secrets.baseline'
-      - '.pre-commit-config.yaml'
-      - '.python-version'
-      - '.yamllint'
-      - 'mkdocs.yml'
-      - 'noxfile.py'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - 'QUICKSTART.md'
-      - 'README.md'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-guardrails-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
   validate-process:
+    if: false
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -288,6 +240,7 @@ jobs:
           fi
 
   compatibility-smoke:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:

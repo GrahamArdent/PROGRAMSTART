@@ -51,3 +51,9 @@ The native repository Actions-disabled backstop must be qualified through the
 existing creation/publication owner's administration route before first workflow
 publication. This local source integration does not perform that settings effect
 or claim that old pins and direct transports are instrumented.
+
+Native Actions-disable uses the same Receipt implementation with exact repository
+ID and desired state. Unknown submissions recover by readback without another
+PUT; a verified original that is later re-enabled is not replayed. The creator
+returns only after native disabled-state readback. This does not weaken original
+creation receipts, protected publisher admission or source merge requirements.

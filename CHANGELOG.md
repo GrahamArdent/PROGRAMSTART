@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Native Actions policy qualification — 2026-12-28
+
+- Disable and independently read back repository Actions through existing
+  operation receipts; wire creation and destination-aware pre-push consumers.
+- Preserve UNKNOWN recovery without settings-write replay or hosted-run probes.
+
 ## Future-project Actions scrutiny — 2026-12-28
 
 - Reuse the existing held-workflow checker at generation, validation and local

@@ -202,6 +202,7 @@ source = [
   "scripts.programstart_resource_preflight",
   "scripts.programstart_ci_checkpoint",
   "scripts.programstart_ci_workflow_holds",
+  "scripts.programstart_actions_policy",
   "scripts.programstart_intent_ingress",
   "scripts.programstart_required_context",
   "scripts.programstart_objective_continuation",

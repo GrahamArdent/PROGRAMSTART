@@ -374,3 +374,9 @@ provider backstop is GitHub's native Actions-disabled repository setting before
 a new project's first workflow publication; its owner route/readback still needs
 qualification. See docs/CI_CHECKPOINT.md. These source checks do not alter provider
 settings, old runtime pins, direct APIs or Controller/installation gates.
+
+The native policy adapter is scripts/programstart_actions_policy.py. The local
+creator calls its receipted disable/readback after repository creation; the
+pre-push hook verifies the actual destination URL before the confidence gate.
+No adapter enables Actions or bypasses a required hosted check. A blocked native
+merge remains blocked even when local source validation succeeds.

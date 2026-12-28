@@ -49,7 +49,10 @@
         ".github/copilot-instructions.md",
         "QUICKSTART.md",
         "docs/decisions/0029-require-durable-operation-receipts-before-effects.md",
-        "tests/test_prompt_compliance.py"
+        "tests/test_prompt_compliance.py",
+        "scripts/programstart_actions_policy.py",
+        "tests/test_programstart_actions_policy.py",
+        "scripts/hooks/pre-push"
       ],
       "environment_commands": [
         [

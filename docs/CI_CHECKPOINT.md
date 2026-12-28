@@ -117,3 +117,14 @@ its permissions API; no new service is needed. The local checker does not perfor
 or prove this administration effect. Keep new-project Actions eligibility held
 until the actual owner route qualifies it, including unknown-result recovery.
 Primary source: https://docs.github.com/en/rest/actions/permissions
+
+## Native policy adapter and publisher adoption
+
+The local creator now disables Actions through the existing per-operation Receipt
+before returning after creation, then independently checks the immutable repository
+identity and native disabled state. Already-disabled and uncertain originals use
+readback, never a replacement PUT. The actual pre-push hook verifies the destination
+URL's native Actions-disabled state before its local confidence gate. These are
+implemented consumer checks; protected/native mailbox pins still require their own
+release admission, and PROGRAMSTART main still requires its native Required PR Gate.
+No alternate status, rules change or admin bypass is supplied by this adapter.

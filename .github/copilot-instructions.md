@@ -153,3 +153,9 @@ provider integration is not implemented or activated by the local source checker
 Old installed pins and direct/API publishers must qualify this boundary before
 claiming coverage. No source rule or manual trigger supplies spending permission.
 See docs/CI_CHECKPOINT.md for the current local implementation and proof limits.
+
+The native policy adapter is scripts/programstart_actions_policy.py. The local
+creator calls its receipted disable/readback after repository creation; the
+pre-push hook verifies the actual destination URL before the confidence gate.
+No adapter enables Actions or bypasses a required hosted check. A blocked native
+merge remains blocked even when local source validation succeeds.

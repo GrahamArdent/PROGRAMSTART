@@ -12,12 +12,14 @@ from urllib import error, request
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 try:
+    from .programstart_actions_policy import ensure_disabled
     from .programstart_ci_workflow_holds import check as check_ci_holds
     from .programstart_common import generated_outputs_root, load_registry, workspace_path
     from .programstart_operation_receipts import run_effect
     from .programstart_recommend import ProjectRecommendation
     from .programstart_starter_scaffold import StarterScaffoldPlan
 except ImportError:
+    from programstart_actions_policy import ensure_disabled
     from programstart_ci_workflow_holds import check as check_ci_holds
     from programstart_operation_receipts import run_effect
     from programstart_recommend import ProjectRecommendation
@@ -578,3 +580,4 @@ def create_github_repo(
         capture_output=True,
         text=True,
     )
+    ensure_disabled(destination_root, github_repo)

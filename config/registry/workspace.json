@@ -437,7 +437,9 @@
       "tests/test_programstart_ci_checkpoint.py",
       "docs/CI_CHECKPOINT.md",
       "templates/ci-checkpoint-profile.json",
-      "tests/test_programstart_ci_workflow_holds.py"
+      "tests/test_programstart_ci_workflow_holds.py",
+      "scripts/programstart_actions_policy.py",
+      "tests/test_programstart_actions_policy.py"
     ],
     "userjourney_bootstrap_assets": [
       "tests/test_programstart_dashboard_userjourney.py",

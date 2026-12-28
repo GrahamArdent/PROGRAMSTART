@@ -9,8 +9,30 @@ from pathlib import Path
 import yaml
 
 
+class WorkflowLoader(yaml.SafeLoader):
+    # GitHub uses YAML 1.2: keep on/off and job expressions as strings.
+    # Retain SafeLoader constructors; never instantiate arbitrary YAML objects.
+    yaml_implicit_resolvers = {
+        key: [(tag, regex) for tag, regex in entries if tag != "tag:yaml.org,2002:bool"]
+        for key, entries in yaml.SafeLoader.yaml_implicit_resolvers.items()
+    }
+
+    def construct_mapping(self, node, deep=False):
+        result = {}
+        for key_node, value_node in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if not isinstance(key, str) or key in result:
+                raise ValueError("workflow mapping keys must be unique strings")
+            result[key] = self.construct_object(value_node, deep=deep)
+        return result
+
+
 def validate_text(text):
-    data = yaml.load(text, Loader=yaml.BaseLoader)
+    loader = WorkflowLoader(text)
+    try:
+        data = loader.get_single_data()
+    finally:
+        loader.dispose()
     if not isinstance(data, dict) or not isinstance(data.get("on"), dict) or set(data["on"]) != {"workflow_dispatch"}:
         raise ValueError("source-only workflows must have only manual dispatch")
     jobs = data.get("jobs")

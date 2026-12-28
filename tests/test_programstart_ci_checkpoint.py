@@ -295,6 +295,11 @@ class WorkflowHoldTests(unittest.TestCase):
             "    steps:\n      - run: echo retained\n"
         )
         self.assertEqual(["matrix"], module.validate_text(valid))
+        for bad in [valid + "on: {push: {}}\n", valid.replace("    if: false", "    if: false\n    if: true")]:
+            with self.subTest(duplicate=bad), self.assertRaises(ValueError):
+                module.validate_text(bad)
+        with self.assertRaises(Exception):
+            module.validate_text("!!python/object/apply:os.system ['echo unsafe']")
         for bad in [
             valid.replace("workflow_dispatch:", "push:"),
             valid.replace("if: false", "if: true"),

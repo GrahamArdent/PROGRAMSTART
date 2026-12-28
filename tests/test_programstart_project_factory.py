@@ -375,6 +375,7 @@ def test_create_can_request_github_repo_creation(monkeypatch, tmp_path: Path, ca
         if command[:2] == ["gh", "api"]:
             if command[4].endswith("/actions/permissions"):
                 if command[3] == "PUT":
+                    assert isinstance(input, str)
                     assert json.loads(input) == {"enabled": False}
                     enabled = False
                 else:

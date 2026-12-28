@@ -333,3 +333,18 @@ def test_trusted_recipe_cannot_import_candidate_shadow_module(tmp_path):
     env = dict(os.environ, PYTHONPATH=str(candidate))
     result = subprocess.run([sys.executable, "-I", str(recipe)], cwd=candidate, env=env, capture_output=True, text=True)
     assert result.returncode == 0 and str(candidate) not in result.stdout
+
+
+def test_runtime_internal_file_alias_is_permitted_and_target_is_bound(tmp_path):
+    env, prefix = tmp_path / "env", tmp_path / "prefix"
+    env.mkdir()
+    prefix.mkdir()
+    (env / "package.py").write_text("pass")
+    target = prefix / "shared.py"
+    target.write_text("before")
+    before = verifier.environment_digest(env, prefix)
+    (env / "alias.py").symlink_to(target)
+    alias = verifier.environment_digest(env, prefix)
+    assert alias != before
+    target.write_text("after")
+    assert verifier.environment_digest(env, prefix) != alias

@@ -60,7 +60,9 @@ No source-only Result or worker-authored dictionary is eligible for native publi
 
 config/programstart-local-acceptance-app-manifest.json is a proposal only:
 a private App with Checks:write, Contents:read, Pull requests:read and metadata:read,
-no event subscriptions or active receiver. Initial installation must be restricted
+no event subscriptions or active receiver. This is a permission/manual-registration
+proposal, not a submit-ready manifest-handshake client (that flow also needs a
+qualified hook URL and registration callback). Initial installation must be restricted
 to PROGRAMSTART1195262978 and token grants narrowed accordingly.
 config/programstart-local-acceptance-bootstrap.json leaves App/installation IDs null
 and native publication/installation false.
@@ -81,8 +83,9 @@ independent-host/browser/native/product/release proof required by an actual owne
 
 ## Verification and preservation
 
-Run tests/test_programstart_app_publisher.py for the source consumer guards,
-fake-provider recovery, scope denials and verifier failure cases. Provider cases
+Run tests/test_programstart_app_publisher.py and
+tests/test_programstart_isolated_verifier.py for consumer guards, fake-provider
+recovery, scope denials and verifier failure cases. Provider cases
 are synthetic; they create no native green status. The EN native canaries and
 PR282 source suite use the actual installed sandbox with no hosted Actions.
 Raw operator evidence retains all initial failures, corrected runs and exact hashes.

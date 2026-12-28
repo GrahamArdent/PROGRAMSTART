@@ -47,7 +47,6 @@ def test_sandbox_uses_fixed_namespaces_resources_and_disjoint_mounts(tmp_path):
         verifier.sandbox_command(work, recipe, python, env, prefix, 1900)
 
 
-
 def test_runtime_and_file_guards(tmp_path):
     env, prefix = tmp_path / "env", tmp_path / "prefix"
     env.mkdir()
@@ -67,7 +66,6 @@ def test_runtime_and_file_guards(tmp_path):
         verifier.Binding("bad", BASE, "c" * 64, "d" * 64, "f" * 64).validate()
     with pytest.raises(ValueError):
         replace(result().binding, pr=1).validate()
-
 
 
 def execution_fixture(tmp_path, monkeypatch):
@@ -99,7 +97,6 @@ def execution_fixture(tmp_path, monkeypatch):
     return (work, recipe, python, env, prefix, state, "source-fixture", binding), calls
 
 
-
 def test_control_receipt_is_outside_worker_and_original_cannot_replay(tmp_path, monkeypatch):
     import json
 
@@ -114,7 +111,6 @@ def test_control_receipt_is_outside_worker_and_original_cannot_replay(tmp_path, 
     with pytest.raises(RuntimeError):
         verifier.run_isolated(*args, timeout=30)
     assert len(calls) == 1
-
 
 
 @pytest.mark.parametrize("attack", ["recipe", "runtime", "verifier", "head", "dirty", "bus", "overlap"])
@@ -142,7 +138,6 @@ def test_preexecution_guards_hold_without_process(tmp_path, monkeypatch, attack)
     assert not calls
 
 
-
 def test_timeout_preserves_original_unit_identity_and_unknown(tmp_path, monkeypatch):
     import json
     import subprocess
@@ -162,7 +157,6 @@ def test_timeout_preserves_original_unit_identity_and_unknown(tmp_path, monkeypa
     )
 
 
-
 def test_result_logging_failure_never_returns_a_trusted_success(tmp_path, monkeypatch):
     from scripts.programstart_operation_receipts import _save
 
@@ -180,7 +174,6 @@ def test_result_logging_failure_never_returns_a_trusted_success(tmp_path, monkey
     assert not (args[5] / "requests/source-fixture/control-result.json").exists()
 
 
-
 def test_postexecution_recipe_change_never_returns_success(tmp_path, monkeypatch):
     args, calls = execution_fixture(tmp_path, monkeypatch)
     import subprocess
@@ -194,7 +187,6 @@ def test_postexecution_recipe_change_never_returns_success(tmp_path, monkeypatch
     monkeypatch.setattr(verifier.subprocess, "run", mutate)
     with pytest.raises(ValueError):
         verifier.run_isolated(*args, timeout=30)
-
 
 
 @pytest.mark.parametrize("attack", ["runtime", "head", "tracked"])
@@ -222,7 +214,6 @@ def test_postexecution_state_drift_cannot_return_success(tmp_path, monkeypatch, 
     monkeypatch.setattr(verifier.subprocess, "check_output", observe)
     with pytest.raises(ValueError):
         verifier.run_isolated(*args, timeout=30)
-
 
 
 @pytest.mark.parametrize("kind", ["alias", "direct", "relative", "wrong"])
@@ -256,7 +247,6 @@ def test_interpreter_alias_is_narrow_and_resolved(tmp_path, monkeypatch, kind):
             assert str(tmp_path / "runtime-alias") in command
 
 
-
 def test_sandbox_missing_runtime_and_foreign_interpreter_hold(tmp_path, monkeypatch):
     args, _ = execution_fixture(tmp_path, monkeypatch)
     work, recipe, python, env, prefix, *_ = args
@@ -264,4 +254,3 @@ def test_sandbox_missing_runtime_and_foreign_interpreter_hold(tmp_path, monkeypa
         verifier.sandbox_command(work, recipe, python, env, tmp_path / "absent", 30)
     with pytest.raises(ValueError):
         verifier.sandbox_command(work, recipe, tmp_path / "outside", env, prefix, 30)
-

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 
@@ -185,22 +184,6 @@ def test_native_wrong_result_during_final_read_remains_unaccepted(tmp_path):
         publisher(tmp_path, WrongFinal()).publish(result())
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def test_original_lookup_reads_all_pages(tmp_path):
     api = API()
     consumer = publisher(tmp_path, api)
@@ -291,9 +274,3 @@ def test_unknown_conclusion_not_yet_applied_is_not_repeated(tmp_path):
     with pytest.raises(RuntimeError):
         consumer.publish(result())
     assert sum(m == "PATCH" for m, _, _ in api.calls) == 1
-
-
-
-
-
-

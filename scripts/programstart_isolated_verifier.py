@@ -198,7 +198,7 @@ def sandbox_command(workspace: Path, recipe: Path, python: Path, environment: Pa
                 raise ValueError("interpreter alias does not bind selected prefix")
             if alias != prefix:
                 inner += ["--ro-bind", str(prefix), str(alias)]
-    inner += ["--", str(python), "/recipe/run.py"]
+    inner += ["--", str(python), "-I", "/recipe/run.py"]
     return [
         "/usr/bin/systemd-run",
         "--user",

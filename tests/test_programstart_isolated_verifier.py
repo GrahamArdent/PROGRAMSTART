@@ -28,6 +28,7 @@ def test_sandbox_uses_fixed_namespaces_resources_and_disjoint_mounts(tmp_path):
     python = env / "bin/python"
     python.write_text("fixture")
     cmd = verifier.sandbox_command(work, recipe, python, env, prefix, 30)
+    assert cmd[-3:] == [str(python), "-I", "/recipe/run.py"]
     for arg in [
         "--unshare-all",
         "--unshare-user",
@@ -317,3 +318,18 @@ def test_invalid_source_pull_request_rejects_before_execution(tmp_path, pull_req
         verifier.run_isolated(
             tmp_path, tmp_path, tmp_path, tmp_path, tmp_path, tmp_path, "fixture", result().binding, pull_request=pull_request
         )
+
+
+def test_trusted_recipe_cannot_import_candidate_shadow_module(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    candidate = tmp_path / "candidate"
+    candidate.mkdir()
+    (candidate / "json.py").write_text("raise RuntimeError('candidate shadow imported')")
+    recipe = tmp_path / "recipe.py"
+    recipe.write_text("import json,sys; assert sys.flags.isolated == 1; print(json.__file__)")
+    env = dict(os.environ, PYTHONPATH=str(candidate))
+    result = subprocess.run([sys.executable, "-I", str(recipe)], cwd=candidate, env=env, capture_output=True, text=True)
+    assert result.returncode == 0 and str(candidate) not in result.stdout

@@ -238,3 +238,30 @@ def test_installer_script_help_entrypoint(monkeypatch, capsys):
         runpy.run_path(str(ROOT / "scripts/install_hooks.py"), run_name="__main__")
     assert result.value.code == 0
     assert "refuse missing or foreign hooks" in " ".join(capsys.readouterr().out.split())
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Real linked-worktree Git hook")
+def test_linked_worktree_gate_clears_repository_scoped_environment(repository, tmp_path):
+    linked, other, remote = tmp_path / "linked", tmp_path / "other", tmp_path / "remote.git"
+    assert git(repository, "worktree", "add", "-b", "linked-source", str(linked)).returncode == 0
+    assert git(repository, "init", str(other)).returncode == 0
+    assert git(repository, "init", "--bare", str(remote)).returncode == 0
+    installed = repository / ".git/hooks/pre-push"
+    shutil.copyfile(HOOK, installed)
+    installed.chmod(0o755)
+    fake_bin = tmp_path / "gate-bin"
+    fake_bin.mkdir()
+    uv = fake_bin / "uv"
+    uv.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = python ]; then exit 0; fi\n'
+        'test "$(git -C "$OTHER_FIXTURE" rev-parse --show-toplevel)" = "$OTHER_FIXTURE"\n'
+    )
+    uv.chmod(0o755)
+    env = os.environ.copy()
+    env["PATH"] = str(fake_bin) + os.pathsep + env["PATH"]
+    env["OTHER_FIXTURE"] = str(other)
+    assert git(linked, "remote", "add", "origin", str(remote)).returncode == 0
+    pushed = git(linked, "push", "origin", "HEAD:refs/heads/linked-source", env=env)
+    assert pushed.returncode == 0, pushed.stderr
+    assert git(repository, "--git-dir", str(remote), "show-ref").returncode == 0

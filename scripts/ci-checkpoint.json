@@ -59,7 +59,8 @@
         "tests/test_programstart_app_publisher.py",
         "config/programstart-local-acceptance-app-manifest.json",
         "config/programstart-local-acceptance-bootstrap.json",
-        "docs/LOCAL_ACCEPTANCE_BOOTSTRAP.md"
+        "docs/LOCAL_ACCEPTANCE_BOOTSTRAP.md",
+        "tests/test_install_hooks.py"
       ],
       "environment_commands": [
         [

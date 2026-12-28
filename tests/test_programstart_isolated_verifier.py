@@ -281,3 +281,31 @@ def test_intent_write_failure_prevents_worker_and_replay_preserves_original(tmp_
     with pytest.raises(RuntimeError):
         verifier.run_isolated(*args, timeout=30)
     assert not calls and not (folder / "dispatch-intent.json").exists()
+
+
+@pytest.mark.parametrize("kind", ["missing_external", "missing_internal", "external_directory"])
+def test_runtime_symlink_guard_precedes_file_presence(tmp_path, kind):
+    env, prefix = tmp_path / "env", tmp_path / "prefix"
+    env.mkdir()
+    prefix.mkdir()
+    (env / "package.py").write_text("pass")
+    target = tmp_path / "missing"
+    if kind == "missing_internal":
+        target = env / "missing"
+    elif kind == "external_directory":
+        target.mkdir()
+    (env / "alias").symlink_to(target, target_is_directory=kind == "external_directory")
+    with pytest.raises(ValueError):
+        verifier.environment_digest(env, prefix)
+
+
+def test_runtime_internal_directory_alias_is_bound(tmp_path):
+    env, prefix = tmp_path / "env", tmp_path / "prefix"
+    env.mkdir()
+    prefix.mkdir()
+    (env / "package.py").write_text("pass")
+    folder = prefix / "lib"
+    folder.mkdir()
+    before = verifier.environment_digest(env, prefix)
+    (env / "lib").symlink_to(folder, target_is_directory=True)
+    assert verifier.environment_digest(env, prefix) != before

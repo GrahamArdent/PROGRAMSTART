@@ -77,11 +77,15 @@ def environment_digest(environment: Path, prefix: Path):
     entries = []
     for root in [environment.resolve(), prefix.resolve()]:
         for path in sorted(root.rglob("*")):
+            target = path.resolve()
+            if path.is_symlink():
+                if not target.exists() or not any(target.is_relative_to(x.resolve()) for x in [environment, prefix]):
+                    raise ValueError("runtime symlink escapes declared runtime or is dangling")
+                if target.is_dir():
+                    entries.append((str(root), str(path.relative_to(root)), os.readlink(path), "directory"))
+                    continue
             if "__pycache__" in path.parts or path.suffix == ".pyc" or not path.is_file():
                 continue
-            target = path.resolve()
-            if path.is_symlink() and not any(target.is_relative_to(x.resolve()) for x in [environment, prefix]):
-                raise ValueError("runtime symlink escapes declared runtime")
             entries.append(
                 (
                     str(root),

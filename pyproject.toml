@@ -203,6 +203,8 @@ source = [
   "scripts.programstart_ci_checkpoint",
   "scripts.programstart_ci_workflow_holds",
   "scripts.programstart_actions_policy",
+  "scripts.programstart_app_publisher",
+  "scripts.programstart_isolated_verifier",
   "scripts.programstart_intent_ingress",
   "scripts.programstart_required_context",
   "scripts.programstart_objective_continuation",

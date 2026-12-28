@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "mode": "source_only",
+  "repository": "GrahamArdent/PROGRAMSTART",
+  "repository_id": 1195262978,
+  "qualification_pr": 282,
+  "head": "c1d22daaadb8cb338f013fbe13e0806498f3a10a",
+  "base": "ff203100685b032274572fcbaa8a909197e536ae",
+  "app_id": null,
+  "installation_id": null,
+  "provider_publish": false,
+  "installation_permitted": false,
+  "authority": "Graham explicit source-only App publisher/isolated verifier instruction, December28,2026",
+  "native_bootstrap": "NOT_ADMITTED",
+  "source_bootstrap": "USER_AUTHORIZED_SOURCE_ONLY",
+  "required_before_native": [
+    "owner-approved pinned source package",
+    "protected key custody and actual installation",
+    "installed fixed consumer admission",
+    "native issuer/target/currentness/failure-recovery proof"
+  ],
+  "preserve": [
+    "Controller648",
+    "originals",
+    "ae54",
+    "held pair",
+    "GCRM run52187674136"
+  ]
+}

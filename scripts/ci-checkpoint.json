@@ -53,7 +53,13 @@
         "scripts/programstart_actions_policy.py",
         "tests/test_programstart_actions_policy.py",
         "scripts/hooks/pre-push",
-        "tests/test_programstart_project_factory.py"
+        "tests/test_programstart_project_factory.py",
+        "scripts/programstart_app_publisher.py",
+        "scripts/programstart_isolated_verifier.py",
+        "tests/test_programstart_app_publisher.py",
+        "config/programstart-local-acceptance-app-manifest.json",
+        "config/programstart-local-acceptance-bootstrap.json",
+        "docs/LOCAL_ACCEPTANCE_BOOTSTRAP.md"
       ],
       "environment_commands": [
         [

@@ -304,7 +304,7 @@ def test_wrong_native_pull_number_never_publishes(tmp_path):
     def wrong(method, route, body=None):
         value = api(method, route, body)
         if "/pulls/" in route:
-            value["number"] = 284
+            return {**value, "number": 284}
         return value
 
     with pytest.raises(ValueError):

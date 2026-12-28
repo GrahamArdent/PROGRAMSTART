@@ -261,6 +261,7 @@ def test_sandbox_missing_runtime_and_foreign_interpreter_hold(tmp_path, monkeypa
 
 def test_intent_write_failure_prevents_worker_and_replay_preserves_original(tmp_path, monkeypatch):
     import json
+
     from scripts.programstart_operation_receipts import _save
 
     args, calls = execution_fixture(tmp_path, monkeypatch)

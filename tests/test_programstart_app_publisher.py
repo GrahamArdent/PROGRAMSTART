@@ -406,8 +406,8 @@ def test_source_bootstrap_has_no_implicit_native_promotion(tmp_path, monkeypatch
         "repository": "GrahamArdent/PROGRAMSTART",
         "repository_id": 1195262978,
         "qualification_pr": 282,
-        "head": HEAD,
-        "base": BASE,
+        "head_sha": "git:sha1:" + HEAD,
+        "base_sha": "git:sha1:" + BASE,
         "authority": "synthetic fixture only",
     }
     api = API()

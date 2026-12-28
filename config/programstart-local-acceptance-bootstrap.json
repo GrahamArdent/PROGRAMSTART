@@ -4,8 +4,6 @@
   "repository": "GrahamArdent/PROGRAMSTART",
   "repository_id": 1195262978,
   "qualification_pr": 282,
-  "head": "c1d22daaadb8cb338f013fbe13e0806498f3a10a",
-  "base": "ff203100685b032274572fcbaa8a909197e536ae",
   "app_id": null,
   "installation_id": null,
   "provider_publish": false,
@@ -25,5 +23,7 @@
     "ae54",
     "held pair",
     "GCRM run52187674136"
-  ]
+  ],
+  "head_sha": "git:sha1:c1d22daaadb8cb338f013fbe13e0806498f3a10a",
+  "base_sha": "git:sha1:ff203100685b032274572fcbaa8a909197e536ae"
 }

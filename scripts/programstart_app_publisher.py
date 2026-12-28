@@ -206,7 +206,11 @@ def admit_source_bootstrap(source: Path, expected_source: str, config: dict, sta
     native = api("GET", "repos/" + REPOSITORY + "/pulls/282")
     live = api("GET", "repos/" + REPOSITORY + "/git/ref/heads/main")
     actions = api("GET", "repos/" + REPOSITORY + "/actions/permissions")
-    if native["head"]["sha"] != config["head"] or live["object"]["sha"] != config["base"] or actions["enabled"] is not False:
+    if (
+        native["head"]["sha"] != config["head_sha"].removeprefix("git:sha1:")
+        or live["object"]["sha"] != config["base_sha"].removeprefix("git:sha1:")
+        or actions["enabled"] is not False
+    ):
         raise ValueError("bootstrap target or Actions state changed")
     inputs = {"source": actual, "target": config, "scope": "source_only_bootstrap"}
     operation_id = "source-bootstrap-" + digest(inputs)[:40]

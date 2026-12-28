@@ -139,3 +139,28 @@ def test_generated_project_without_userjourney_passes_copied_instruction_checks(
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_local_checkpoint_assets_are_shipped_and_unconfigured(tmp_path: Path) -> None:
+    import json
+
+    from scripts.programstart_ci_workflow_holds import check
+
+    registry = bootstrap.load_registry()
+    assets = set(bootstrap.generated_repo_bootstrap_assets(registry))
+    required = {
+        "scripts/programstart_ci_checkpoint.py",
+        "scripts/programstart_ci_workflow_holds.py",
+        "tests/test_programstart_ci_checkpoint.py",
+        "templates/ci-checkpoint-profile.json",
+        "docs/CI_CHECKPOINT.md",
+    }
+    assert required.issubset(assets)
+    bootstrap.bootstrap_shared_assets(tmp_path, registry, dry_run=False)
+    profile = json.loads((tmp_path / "templates/ci-checkpoint-profile.json").read_text())
+    assert profile["repository"] is None
+    assert profile["hosted_mode"] == "HELD_SOURCE_ONLY"
+    assert check(tmp_path)
+    assert (tmp_path / "scripts/programstart_ci_checkpoint.py").read_bytes() == (
+        Path(bootstrap.__file__).parent / "programstart_ci_checkpoint.py"
+    ).read_bytes()

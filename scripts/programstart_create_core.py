@@ -12,11 +12,15 @@ from urllib import error, request
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 try:
+    from .programstart_actions_policy import ensure_disabled
+    from .programstart_ci_workflow_holds import check as check_ci_holds
     from .programstart_common import generated_outputs_root, load_registry, workspace_path
     from .programstart_operation_receipts import run_effect
     from .programstart_recommend import ProjectRecommendation
     from .programstart_starter_scaffold import StarterScaffoldPlan
 except ImportError:
+    from programstart_actions_policy import ensure_disabled
+    from programstart_ci_workflow_holds import check as check_ci_holds
     from programstart_operation_receipts import run_effect
     from programstart_recommend import ProjectRecommendation
     from programstart_starter_scaffold import StarterScaffoldPlan
@@ -550,6 +554,8 @@ def create_github_repo(
     github_visibility: str,
     dry_run: bool,
 ) -> None:
+    if not dry_run:
+        check_ci_holds(destination_root, include_templates=True, allow_empty=True)
     gh_executable = shutil.which("gh")
     if not gh_executable:
         raise RuntimeError("GitHub CLI 'gh' is required when --create-github-repo is used.")
@@ -574,3 +580,4 @@ def create_github_repo(
         capture_output=True,
         text=True,
     )
+    ensure_disabled(destination_root, github_repo)

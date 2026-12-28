@@ -54,6 +54,7 @@ OPERATOR_PROMPTS = tuple(PROMPTS_DIR.parent.parent / path for path in REGISTRY["
 VALID_CHECKS: frozenset[str] = frozenset(
     {
         "all",
+        "ci-actions",
         "required-files",
         "metadata",
         "engineering-ready",

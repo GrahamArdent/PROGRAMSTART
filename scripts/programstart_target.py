@@ -44,6 +44,7 @@ TARGET_COMMANDS = frozenset(
 TARGET_STATE_COMMANDS = frozenset({"show", "snapshot", "snapshots", "diff"})
 TARGET_VALIDATE_CHECKS = frozenset(
     {
+        "ci-actions",
         "required-files",
         "metadata",
         "workflow-state",

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, cast
 
 try:
+    from .programstart_ci_workflow_holds import problems as ci_problems
     from .programstart_common import (
         extract_numbered_items,
         has_required_metadata,
@@ -23,6 +24,8 @@ try:
         workspace_path,
     )
 except ImportError:
+    from programstart_ci_workflow_holds import problems as ci_problems
+
     from programstart_common import (
         extract_numbered_items,
         has_required_metadata,
@@ -1427,6 +1430,8 @@ def validate_rule_enforcement(registry: dict) -> list[str]:
         for phrase in required_phrases:
             if phrase not in text:
                 problems.append(f"copilot-instructions.md missing rule reference: {phrase}")
+
+    problems.extend(ci_problems(workspace_path("."), include_templates=repo_role == "template_repo"))
 
     return problems
 

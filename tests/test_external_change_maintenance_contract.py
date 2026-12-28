@@ -77,11 +77,15 @@ def test_file_index_registers_support_protocol_without_project_authority() -> No
     assert "never becomes architecture, budget, release, portfolio, or project authority by itself" in text
 
 
-def test_programstart_has_a_stable_automatic_required_pr_gate() -> None:
+def test_programstart_retains_required_pr_gate_under_manual_hosted_hold() -> None:
     text = _read(PR_VALIDATION)
 
     assert "name: PR Validation" in text
-    assert "pull_request:" in text
+    from scripts.programstart_ci_workflow_holds import validate_text
+
+    assert "workflow_dispatch:" in text
+    assert "pull_request:" not in text.split("permissions:", 1)[0]
+    assert validate_text(text) == ["required-pr-gate"]
     assert "name: Required PR Gate" in text
     assert "uv lock --check" in text
     assert "git diff --name-only" in text

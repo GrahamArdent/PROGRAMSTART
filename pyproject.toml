@@ -12,6 +12,7 @@ dependencies = [
   "filelock>=3.0",
   "jsonschema>=4.26,<5",
   "pydantic>=2.0",
+  "PyYAML>=6.0.3,<7",
 ]
 keywords = ["planning", "workflow", "automation", "PROGRAMBUILD", "stage-gate"]
 classifiers = [
@@ -199,6 +200,9 @@ source = [
   "scripts.programstart_bootstrap_methodology",
   "scripts.programstart_intent_compile",
   "scripts.programstart_resource_preflight",
+  "scripts.programstart_ci_checkpoint",
+  "scripts.programstart_ci_workflow_holds",
+  "scripts.programstart_actions_policy",
   "scripts.programstart_intent_ingress",
   "scripts.programstart_required_context",
   "scripts.programstart_objective_continuation",

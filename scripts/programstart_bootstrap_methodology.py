@@ -19,6 +19,7 @@ try:
         write_file,
         write_project_agent_entry,
     )
+    from .programstart_ci_workflow_holds import check as check_ci_holds
     from .programstart_common import load_registry, warn_direct_script_invocation
     from .programstart_target import prepare_target_control_plane
 except ImportError:
@@ -29,6 +30,7 @@ except ImportError:
         write_file,
         write_project_agent_entry,
     )
+    from programstart_ci_workflow_holds import check as check_ci_holds
     from programstart_target import prepare_target_control_plane
 
     from programstart_common import load_registry, warn_direct_script_invocation
@@ -129,6 +131,8 @@ def bootstrap_methodology_repository(
     write_project_agent_entry(
         destination_root, project_name=project_name, variant=variant, external_runtime=True, dry_run=dry_run
     )
+    if not dry_run:
+        check_ci_holds(destination_root, include_templates=True, allow_empty=True)
     initialize_git_repository(destination_root, dry_run)
 
 

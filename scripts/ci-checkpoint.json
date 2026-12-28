@@ -1,0 +1,128 @@
+{
+  "schema": "programstart.ci-checkpoint.v1",
+  "repository": "GrahamArdent/PROGRAMSTART",
+  "hosted_mode": "HELD_SOURCE_ONLY",
+  "policy_files": [
+    "scripts/programstart_ci_checkpoint.py",
+    "scripts/programstart_ci_workflow_holds.py",
+    "tests/test_programstart_ci_checkpoint.py",
+    "AGENTS.md",
+    "docs/CI_CHECKPOINT.md",
+    "pyproject.toml"
+  ],
+  "profiles": {
+    "checkpoint-source": {
+      "boundary": "CHECKPOINT_SOURCE_ONLY",
+      "allowed_paths": [
+        ".github/workflows/manual-convergence.yml",
+        ".github/workflows/pr-validation.yml",
+        "CHANGELOG.md",
+        "scripts/ci-checkpoint.json",
+        "config/registry/workspace.json",
+        "docs/CI_CHECKPOINT.md",
+        "docs/PROGRAMSTART_COST_GOVERNANCE.md",
+        "scripts/programstart_ci_workflow_holds.py",
+        "scripts/programstart_ci_checkpoint.py",
+        "templates/ci-checkpoint-profile.json",
+        "templates/github-workflows/codeql.yml",
+        "templates/github-workflows/docs-pages.yml",
+        "templates/github-workflows/full-ci-gate.yml",
+        "templates/github-workflows/process-guardrails.yml",
+        "templates/github-workflows/release-package.yml",
+        "templates/github-workflows/weekly-research-delta.yml",
+        "tests/test_programstart_ci_checkpoint.py",
+        "tests/test_bootstrap_workflow_templates.py",
+        "pyproject.toml",
+        "tests/test_programstart_ci_workflow_holds.py",
+        "tests/test_external_change_maintenance_contract.py",
+        "scripts/programstart_bootstrap.py",
+        "scripts/programstart_bootstrap_methodology.py",
+        "scripts/programstart_attach.py",
+        "scripts/programstart_create.py",
+        "scripts/programstart_create_core.py",
+        "scripts/check_publication_hooks.py",
+        "scripts/programstart_validate_core.py",
+        "uv.lock",
+        "requirements.txt",
+        "scripts/programstart_validate.py",
+        "scripts/programstart_target.py",
+        ".github/copilot-instructions.md",
+        "QUICKSTART.md",
+        "docs/decisions/0029-require-durable-operation-receipts-before-effects.md",
+        "tests/test_prompt_compliance.py",
+        "scripts/programstart_actions_policy.py",
+        "tests/test_programstart_actions_policy.py",
+        "scripts/hooks/pre-push",
+        "tests/test_programstart_project_factory.py"
+      ],
+      "environment_commands": [
+        [
+          "python3",
+          "--version"
+        ]
+      ],
+      "gates": [
+        {
+          "name": "checkpoint-behavior",
+          "argv": [
+            "python3",
+            "tests/test_programstart_ci_checkpoint.py"
+          ],
+          "timeout_seconds": 180
+        },
+        {
+          "name": "held-workflows",
+          "argv": [
+            "python3",
+            "scripts/programstart_ci_workflow_holds.py",
+            "--include-templates"
+          ],
+          "timeout_seconds": 30
+        }
+      ]
+    },
+    "publication": {
+      "boundary": "LOCAL_PUBLICATION_ONLY",
+      "environment_commands": [
+        [
+          "python3",
+          "--version"
+        ],
+        [
+          "uv",
+          "--version"
+        ]
+      ],
+      "gates": [
+        {
+          "name": "checkpoint-behavior",
+          "argv": [
+            "python3",
+            "tests/test_programstart_ci_checkpoint.py"
+          ],
+          "timeout_seconds": 180
+        },
+        {
+          "name": "held-workflows",
+          "argv": [
+            "python3",
+            "scripts/programstart_ci_workflow_holds.py",
+            "--include-templates"
+          ],
+          "timeout_seconds": 30
+        },
+        {
+          "name": "owner-publication",
+          "argv": [
+            "uv",
+            "run",
+            "nox",
+            "-s",
+            "gate_safe"
+          ],
+          "timeout_seconds": 3600
+        }
+      ]
+    }
+  }
+}

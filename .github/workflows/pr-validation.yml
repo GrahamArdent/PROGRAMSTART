@@ -1,9 +1,7 @@
 name: PR Validation
 
 on:
-  pull_request:
-    branches:
-      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,7 +10,7 @@ permissions:
 
 concurrency:
   group: pr-validation-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -21,6 +19,7 @@ env:
 
 jobs:
   required-pr-gate:
+    if: false
     name: Required PR Gate
     runs-on: ubuntu-24.04
     timeout-minutes: 35

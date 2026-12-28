@@ -1,6 +1,6 @@
 # Local acceptance bootstrap — source-only PROGRAMSTART candidate
 
-Status: experimental source, not an installed consumer or native merge gate.
+Status: source release adoption under DEC-027. The application-owned EN caller is\nnatively qualified; gate activation still requires the exact release candidate\nand provider policy readback. Historical source-bootstrap boundaries below remain\nproof history, not a claim that the new grant or qualification is pending.
 
 Graham authorized source-only App-publisher and isolated EN-verifier work on December28,2026.
 The first source package is tested under that existing isolated source exception;
@@ -93,3 +93,35 @@ Do not restamp earlier unisolated test evidence as new isolated acceptance.
 
 Keep hosted Actions blocked. Preserve useful GCRM run52187674136 and #648 custody.
 This candidate is a bounded source capability, not global future-project adoption.
+
+
+## Adopted source and operator route — DEC-027
+
+Graham approved App6436167, installation198629336, PROGRAMSTART1195262978 only,
+with Checks:write, Contents:read, Pull requests:read and Metadata:read.
+The keyless expiring-token client was qualified on EN as an application-owned
+readonly package, with private0700/0600 refresh custody outside candidate mounts.
+No shared/root EN installation, Secrets broker profile or Controller648 runtime
+is changed. Original source-only admission records remain historical originals.
+
+The existing Publisher now takes an explicit positive pull_request identity and
+checks the provider's returned PR number as well as exact repository/head/base,
+open/main-target state and Actions:false. The admitted caller selects/stages the
+candidate, pins verifier/recipe/runtime and owns the protected original witness;
+the candidate cannot submit success JSON or choose provider routes.
+
+Native source acceptance must execute the complete gate_safe-equivalent recipe
+under the existing verifier: frozen prequalified runtime, hygiene/drift over the
+committed base diff, actual hook checks, full source tests, aggregate validation
+and strict docs. Runtime provisioning is a separate trusted preparation step.
+A pytest-only qualification does not become release adoption by changing its label.
+The CLI operator is the current trigger; no webhook receiver or unattended scheduler
+is installed or claimed. Future source candidates use the same reviewed caller,
+explicit PR/head/base/original-operation inputs and current owner authority.
+
+The required source check may become EN Local Acceptance/App6436167 only after
+the release candidate has current native success and the owner approves migration.
+Required strict/admin/review policy survives. Actions stays disabled; every workflow
+job remains held, dispatch refuses, and no nonzero hosted budget is admitted.
+The normal and recovery caller share EN/disk/kernel/network/GitHub; cold process
+recovery is proven, not host-reboot or off-host disaster recovery.

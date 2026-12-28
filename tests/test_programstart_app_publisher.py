@@ -28,14 +28,16 @@ class API:
         self.base = BASE
         self.app = 2468
         self.foreign = False
+        self.pr = 282
 
     def __call__(self, method, route, body=None):
         self.calls.append((method, route, body))
         if route.endswith("/actions/permissions"):
             return {"enabled": self.enabled}
-        if route.endswith("/pulls/282"):
+        if route.endswith("/pulls/" + str(self.pr)):
             return {
                 "state": "open",
+                "number": self.pr,
                 "head": {"sha": self.head, "repo": {"id": 1195262978}},
                 "base": {"ref": "main", "repo": {"id": 1195262978}},
             }
@@ -63,12 +65,13 @@ class API:
         return {"id": 99 if self.foreign else 1195262978}
 
 
-def publisher(tmp_path, api):
+def publisher(tmp_path, api, pr=282):
     return Publisher(
         api,
         tmp_path,
         Admission(2468, 1195262978, True),
         lambda: {**api("GET", "repos/GrahamArdent/PROGRAMSTART/actions/permissions"), "repository_id": 1195262978},
+        pull_request=pr,
     )
 
 
@@ -274,3 +277,36 @@ def test_unknown_conclusion_not_yet_applied_is_not_repeated(tmp_path):
     with pytest.raises(RuntimeError):
         consumer.publish(result())
     assert sum(m == "PATCH" for m, _, _ in api.calls) == 1
+
+
+def test_selected_native_pull_request_is_used_and_recovery_reuses_original(tmp_path):
+    api = API()
+    api.pr = 283
+    consumer = publisher(tmp_path, api, pr=283)
+    first = consumer.publish(result())
+    assert consumer.publish(result()) == first
+    assert any(route.endswith("/pulls/283") for _, route, _ in api.calls)
+    assert not any(route.endswith("/pulls/282") for _, route, _ in api.calls)
+    assert [m for m, _, _ in api.calls].count("POST") == 1
+
+
+@pytest.mark.parametrize("pr", [0, -1, True, "283", None])
+def test_invalid_pull_request_refuses_before_provider_use(tmp_path, pr):
+    api = API()
+    with pytest.raises(ValueError):
+        publisher(tmp_path, api, pr=pr)
+    assert not api.calls
+
+
+def test_wrong_native_pull_number_never_publishes(tmp_path):
+    api = API()
+
+    def wrong(method, route, body=None):
+        value = api(method, route, body)
+        if "/pulls/" in route:
+            value["number"] = 284
+        return value
+
+    with pytest.raises(ValueError):
+        publisher(tmp_path, wrong).publish(result())
+    assert not any(method in {"POST", "PATCH"} for method, _, _ in api.calls)

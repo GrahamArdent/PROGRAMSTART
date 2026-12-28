@@ -31,7 +31,10 @@ class Admission:
 class Publisher:
     name = "EN Local Acceptance"
 
-    def __init__(self, api, state: Path, admission: Admission, policy_observer):
+    def __init__(self, api, state: Path, admission: Admission, policy_observer, *, pull_request: int = 282):
+        if type(pull_request) is not int or pull_request < 1:
+            raise ValueError("positive native pull-request identity required")
+        self.pull_request = pull_request
         self.api, self.state, self.admission = api, state, admission
         self.policy_observer = policy_observer
 
@@ -41,11 +44,12 @@ class Publisher:
             raise PermissionError("installed trusted verifier result required")
         result.binding.validate()
         repo = self.api("GET", "repos/" + REPOSITORY)
-        pr = self.api("GET", "repos/" + REPOSITORY + "/pulls/282")
+        pr = self.api("GET", "repos/" + REPOSITORY + "/pulls/" + str(self.pull_request))
         ref = self.api("GET", "repos/" + REPOSITORY + "/git/ref/heads/main")
         policy = self.policy_observer()
         if (
             repo["id"] != REPOSITORY_ID
+            or pr.get("number") != self.pull_request
             or pr["state"] != "open"
             or pr["head"]["repo"]["id"] != REPOSITORY_ID
             or pr["base"]["repo"]["id"] != REPOSITORY_ID

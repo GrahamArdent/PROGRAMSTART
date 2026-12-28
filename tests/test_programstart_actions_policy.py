@@ -9,7 +9,7 @@ from scripts import programstart_actions_policy as policy
 
 class Native:
     def __init__(self, enabled=True):
-        self.enabled = enabled
+        self.enabled: bool | None = enabled
         self.calls = []
         self.admin = True
         self.id = 123

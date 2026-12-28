@@ -48,7 +48,8 @@
         "scripts/programstart_target.py",
         ".github/copilot-instructions.md",
         "QUICKSTART.md",
-        "docs/decisions/0029-require-durable-operation-receipts-before-effects.md"
+        "docs/decisions/0029-require-durable-operation-receipts-before-effects.md",
+        "tests/test_prompt_compliance.py"
       ],
       "environment_commands": [
         [

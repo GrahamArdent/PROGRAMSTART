@@ -188,3 +188,16 @@ def test_target_local_cli_observes_target_not_runtime(tmp_path: Path) -> None:
     assert bad.returncode == 1
     assert "Hosted Actions policy" in bad.stdout
     assert not (project / "scripts").exists()
+
+
+def test_direct_ci_cli_has_explicit_positive_and_negative_outcomes(tmp_path: Path, monkeypatch, capsys) -> None:
+    from scripts import programstart_validate as validate
+
+    monkeypatch.setattr(validate, "workspace_path", lambda name: tmp_path / name)
+    assert validate.main(["--check", "ci-actions"]) == 0
+    assert "Validation passed" in capsys.readouterr().out
+    path = tmp_path / ".github/workflows/bypass.yml"
+    path.parent.mkdir(parents=True)
+    path.write_text("on: {push: {}}\njobs: {spend: {runs-on: ubuntu-latest}}")
+    assert validate.main(["--check", "ci-actions"]) == 1
+    assert "Hosted Actions policy" in capsys.readouterr().out

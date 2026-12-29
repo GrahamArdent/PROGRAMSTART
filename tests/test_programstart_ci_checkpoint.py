@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import contextlib
+import base64
 import copy
+import hashlib
 import importlib
 import io
 import json
@@ -477,39 +479,81 @@ class SelectiveHostedTests(unittest.TestCase):
     """Owner reader is a test double; no native approval or run is fabricated."""
 
     def setUp(self):
+        self.prepare_local()
+
+    def prepare_local(self, workflow=None):
+        self.local = CheckpointTests()
+        self.local.setUp()
+        self.addCleanup(self.local.doCleanups)
+        self.workflow = workflow or ("on:\n  workflow_dispatch:\njobs:\n  native:\n"
+                                     "    name: Native contract\n    runs-on: windows-latest\n"
+                                     "    steps:\n      - run: echo fixture\n")
+        folder = self.local.root / ".github/workflows"
+        folder.mkdir(parents=True)
+        (folder / "contract.yml").write_text(self.workflow)
+        self.local.commit()
+        self.local.base = self.local.git("rev-parse", "HEAD")
+        (self.local.root / "change.txt").write_text("changed candidate\n")
+        self.local.commit()
+        record, _ = self.local.qualify()
+        record["qualified_at"] = 1000
+        path = checkpoint.receipt_path(self.local.root, record["identity"])
+        checkpoint.atomic_json(path, record)
+        self.receipt_path = path
         self.task = dict(task_id="fixture-ci-task", objective="ci-trigger-fix",
-                         repository="fixture/project", target="ci-contract", candidate_sha="a" * 40,
+                         repository="fixture/project", target="ci-contract", candidate_sha=self.local.git("rev-parse","HEAD"),
                          effect="ci-check", state="ACTIVE", no_paid_checks=False, paid_allowance_cents=25)
         self.request = {key: self.task[key] for key in
                         ("task_id", "objective", "repository", "target", "candidate_sha", "effect")}
         self.request.update(estimated_cost_cents=5, hard_max_cents=8, necessity="native-only",
                             workflow="contract.yml", jobs=["Native contract"],
-                            workflow_sha256="c" * 64, local_receipt_sha256="b" * 64, operation_id="fixture-original-01")
+                            workflow_sha256=hashlib.sha256(self.workflow.encode()).hexdigest(),
+                            local_receipt_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),operation_id="fixture-original-01")
         self.admission = dict(status="APPROVED", owner_ref="fixture-owner#1", admission_id="fixture-admission-01",
                               task_sha256=checkpoint.digest(self.task), request_sha256=checkpoint.digest(self.request),
-                              operation_id="fixture-original-01", required_jobs=["Native contract"],
-                              requirement_ref="fixture-required-check#1", why_en_insufficient="Independent hosted environment required",
-                              local_receipt_current=True, workflow_selection_verified=True,
+                              operation_id="fixture-original-01",
                               existing_evidence_sufficient=False, observed_at=1000, expires_at=1100,
                               original_state="NOT_SUBMITTED", claim_state="RESERVED", task_allowance_cents=25,
                               budget_available_cents=30, reservation_cents=8,
                               budget_current=True, budget_includes_outstanding=True)
+        self.legacy = {"contexts": ["Native contract"], "checks": [{"context":"Native contract","app_id":15368}]}
+        self.rules, self.runs = [], []
 
-    def assess(self, *, admission=None, task=None, request=None, reader=None, command="assess", reads=1):
+    def get_api(self, route):
+        prefix = "repos/fixture/project"
+        if route == prefix:
+            return {"id":123,"full_name":"fixture/project","default_branch":"main"}
+        if route == prefix + "/branches/main":
+            return {"commit":{"sha":self.local.base}}
+        if route == prefix + "/branches/main/protection/required_status_checks":
+            return copy.deepcopy(self.legacy)
+        if route == prefix + "/rules/branches/main":
+            return copy.deepcopy(self.rules)
+        if route == "apps/github-actions":
+            return {"id":15368,"slug":"github-actions","owner":{"login":"github"}}
+        if route == prefix + "/contents/.github/workflows/contract.yml?ref=" + self.local.base:
+            return {"path":".github/workflows/contract.yml","encoding":"base64",
+                    "content":base64.b64encode(self.workflow.encode()).decode()}
+        if route.startswith(prefix + "/actions/workflows/contract.yml/runs?"):
+            return {"workflow_runs":copy.deepcopy(self.runs)}
+        if route == prefix + "/actions/runs/100/jobs?per_page=100":
+            return {"total_count":1,"jobs":[{"name":"Native contract","conclusion":"success"}]}
+        raise AssertionError("unexpected API read: " + route)
+
+    def assess(self, *, admission=None, task=None, request=None, reader=None, command="assess", reads=1, api_get=None):
         task = self.task if task is None else task
         request = self.request if request is None else request
         reader = Mock(return_value=self.admission if admission is None else admission) if reader is None else reader
         with contextlib.ExitStack() as stack:
             spies = [stack.enter_context(patch.object(checkpoint, name)) for name in
-                     ("binding", "exclusive", "atomic_json", "run_gate", "safe_file")]
-            spies += [stack.enter_context(patch.object(checkpoint.subprocess, name)) for name in
-                      ("run", "check_output", "Popen")]
+                     ("exclusive", "atomic_json", "run_gate")]
             spies.append(stack.enter_context(patch("socket.socket")))
             stack.enter_context(patch.object(checkpoint.time, "time", return_value=1000))
             output = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
-            code = checkpoint.main([command, "--root", "/nonexistent-no-io", "--base", "a" * 40,
+            code = checkpoint.main([command, "--root", str(self.local.root), "--base", self.local.base,
+                                    "--config","profile.json","--profile","source",
                                     "--task-context", json.dumps(task), "--action-request", json.dumps(request)],
-                                   admission_reader=reader)
+                                   admission_reader=reader, api_get=self.get_api if api_get is None else api_get)
             result = json.loads(output.getvalue())
             self.assertFalse(result["dispatch_performed"])
             self.assertFalse(result["execution_permitted"])
@@ -557,11 +601,15 @@ class SelectiveHostedTests(unittest.TestCase):
                 self.assertFalse(self.assess(admission=record)["allowed"])
 
     def test_exact_jobs_receipt_and_hosted_necessity_are_required(self):
-        for update in ({"required_jobs":["Native contract", "Unnecessary suite"]}, {"local_receipt_current":False},
-                       {"local_receipt_current":"true"}, {"workflow_selection_verified":False}):
-            with self.subTest(update=update):
-                self.assertEqual("REQUIRED_PROOF_MISMATCH", self.assess(admission=dict(self.admission, **update))["reason"])
-        for key in ("owner_ref", "admission_id", "requirement_ref", "why_en_insufficient"):
+        # Neither prose nor old projection flags are needed when the actual
+        # native rule, pinned workflow and receipt verify.
+        self.assertTrue(self.assess(admission=dict(self.admission, why_en_insufficient="",
+                        local_receipt_current=False,workflow_selection_verified=False))["allowed"])
+        self.legacy["checks"][0]["app_id"] = 6436167
+        self.assertEqual("NO_NATIVE_HOSTED_REQUIREMENT",self.assess(admission=dict(self.admission,
+                         why_en_insufficient="hosted required",workflow_selection_verified=True))["reason"])
+        self.legacy["checks"][0]["app_id"] = 15368
+        for key in ("owner_ref", "admission_id"):
             self.assertEqual("OWNER_NECESSITY_UNPROVEN", self.assess(admission=dict(self.admission, **{key:""}))["reason"])
         for necessity in ("en-sufficient", "extra-confidence"):
             self.assertFalse(self.assess(request=dict(self.request, necessity=necessity), reads=0)["allowed"])
@@ -569,7 +617,7 @@ class SelectiveHostedTests(unittest.TestCase):
     def test_broader_request_with_rebound_hash_still_needs_exact_owner_jobs(self):
         request=dict(self.request,jobs=["Native contract", "Unnecessary suite"])
         admission=dict(self.admission, request_sha256=checkpoint.digest(request))
-        self.assertEqual("REQUIRED_PROOF_MISMATCH", self.assess(request=request,admission=admission)["reason"])
+        self.assertEqual("WORKFLOW_EXCEEDS_REQUIRED_JOBS", self.assess(request=request,admission=admission)["reason"])
 
     def test_missing_stale_future_or_unbounded_snapshot_is_not_authority(self):
         for update in ({"observed_at":939}, {"observed_at":1001}, {"expires_at":1000}, {"expires_at":1301},
@@ -604,6 +652,87 @@ class SelectiveHostedTests(unittest.TestCase):
         request=dict(self.request)
         for key in ("workflow","workflow_sha256","jobs","local_receipt_sha256","operation_id"):del request[key]
         self.assertEqual("HOSTED_EVIDENCE_MISSING",self.assess(request=request,reads=0)["reason"])
+
+    def test_effective_ruleset_also_establishes_native_necessity(self):
+        self.legacy = {"contexts":[],"checks":[]}
+        self.rules = [{"type":"required_status_checks","parameters":{
+            "required_status_checks":[{"context":"Native contract","integration_id":15368}]}}]
+        self.assertTrue(self.assess()["allowed"])
+
+    def test_existing_GET_adapter_is_the_default_necessity_transport(self):
+        adapter=importlib.import_module(SCRIPT.parent.name+".programstart_actions_policy")
+        def read(method,route):
+            self.assertEqual("GET",method)
+            return self.get_api(route)
+        with patch.object(adapter,"github_api",side_effect=read) as api:
+            result=checkpoint.verify_hosted_necessity(self.local.root,"profile.json","source",
+                                                       self.local.base,self.request,now=1000)
+        self.assertEqual("NATIVE_ACTIONS_APP_REQUIRED_CHECK",result["basis"])
+        self.assertGreaterEqual(api.call_count,8)
+
+    def test_rules_missing_unbound_or_unavailable_cannot_be_replaced_by_a_reason(self):
+        for producer in (None,6436167,True):
+            self.legacy["checks"][0]["app_id"]=producer
+            self.assertEqual("NO_NATIVE_HOSTED_REQUIREMENT",self.assess()["reason"])
+        self.legacy["checks"][0]["app_id"]=15368
+        self.assertEqual("NECESSITY_EVIDENCE_UNKNOWN",self.assess(api_get=Mock(side_effect=PermissionError("rules unavailable")))["reason"])
+
+    def test_actual_receipt_outcome_and_log_integrity_are_consumed(self):
+        record=json.loads(self.receipt_path.read_text());record["result"]="PRODUCT_ACCEPTED"
+        self.receipt_path.write_text(json.dumps(record))
+        self.request["local_receipt_sha256"]=hashlib.sha256(self.receipt_path.read_bytes()).hexdigest()
+        self.admission["request_sha256"]=checkpoint.digest(self.request)
+        self.assertFalse(self.assess()["allowed"])
+        record["result"]="LOCAL_QUALIFIED";self.receipt_path.write_text(json.dumps(record))
+        self.request["local_receipt_sha256"]=hashlib.sha256(self.receipt_path.read_bytes()).hexdigest()
+        self.admission["request_sha256"]=checkpoint.digest(self.request)
+        log=checkpoint.safe_file(checkpoint.metadata(self.local.root),record["gates"][0]["log"])
+        log.write_text("tampered output")
+        self.assertFalse(self.assess()["allowed"])
+
+    def test_missing_receipt_or_changed_accepted_profile_holds(self):
+        self.receipt_path.unlink()
+        self.assertEqual("NECESSITY_EVIDENCE_UNKNOWN",self.assess()["reason"])
+        self.local.config["profiles"]["source"]["gates"]=[];self.local.write_config()
+        self.assertEqual("LOCAL_POLICY_CHANGED",self.assess()["reason"])
+
+    def test_native_existing_run_history_overrides_no_existing_evidence_assertion(self):
+        self.runs=[{"id":100,"head_sha":self.task["candidate_sha"],"status":"completed","conclusion":"success"}]
+        self.assertEqual("EXISTING_HOSTED_EVIDENCE_SUFFICIENT",self.assess()["reason"])
+        self.runs[0]["status"]="in_progress"
+        self.assertEqual("REUSE_OR_RECOVER_EXISTING_RUN",self.assess()["reason"])
+        self.runs=[{"id":1,"head_sha":"f"*40}]*100
+        self.assertEqual("HOSTED_HISTORY_INCOMPLETE",self.assess()["reason"])
+
+    def test_native_policy_changes_are_detected_without_a_source_change(self):
+        count=0
+        def changing(route):
+            nonlocal count
+            result=self.get_api(route)
+            if route.endswith('/protection/required_status_checks'):
+                count+=1
+                if count>1:result["checks"] = []
+            return result
+        self.assertEqual("NECESSITY_INPUT_CHANGED",self.assess(api_get=changing)["reason"])
+
+    def test_actual_yaml_cannot_hide_extra_jobs_holds_matrices_or_cycles(self):
+        original=self.workflow
+        variants=[(original.replace("    name: Native contract", "    if: false\n    name: Native contract"),"REQUIRED_JOB_HELD_OR_MISSING"),
+                  (original.replace("windows-latest","self-hosted"),"WORKFLOW_SELECTION_UNSUPPORTED"),
+                  (original+"  extra:\n    name: Unnecessary suite\n    runs-on: ubuntu-latest\n    steps: []\n","WORKFLOW_EXCEEDS_REQUIRED_JOBS"),
+                  (original.replace("    name: Native contract","    strategy: {matrix: {os: [windows-latest]}}\n    name: Native contract"),"WORKFLOW_SELECTION_UNSUPPORTED"),
+                  (original.replace("    name: Native contract","    needs: native\n    name: Native contract"),"WORKFLOW_DEPENDENCY_INVALID")]
+        for workflow,reason in variants:
+            with self.subTest(reason=reason):
+                self.prepare_local(workflow)
+                self.assertEqual(reason,self.assess()["reason"])
+
+    def test_actual_required_dependency_closure_is_allowed(self):
+        self.prepare_local(self.workflow.replace("    name: Native contract","    needs: admission\n    name: Native contract")+
+                           "  admission:\n    name: Batch admission\n    runs-on: ubuntu-latest\n    steps: []\n")
+        self.request["jobs"]=["Batch admission","Native contract"]
+        self.admission["request_sha256"]=checkpoint.digest(self.request)
+        self.assertTrue(self.assess()["allowed"])
 
 
 class WorkflowHoldTests(unittest.TestCase):

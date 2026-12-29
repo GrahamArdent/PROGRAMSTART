@@ -53,6 +53,87 @@ installation performed or Controller work enrolled by this tool. A skipped held
 workflow is not gate success. Do not manufacture an empty commit to obtain a new
 attempt, relabel an old run, or reinterpret missing hosted checks as acceptance.
 
+### Necessity is derived from existing rules and evidence
+
+`assess` is a read-only eligibility decision; `dispatch` retains the rollout
+hold. Both report `dispatch_performed=false` and `execution_permitted=false`.
+Caller justification, account headroom and owner projection booleans cannot
+establish necessity. Routine checks remain local; a supported native Actions
+requirement can be eligible when all evidence and separate budget admission pass.
+
+`--task-context` and `--action-request` retain exact task/objective/repository/
+target/candidate/effect (`ci-check`) binding. The task must be ACTIVE, have no
+explicit no-paid stop and have a positive task allowance (missing defaults $0).
+The request supplies known integer-cent estimate/hard maximum, native-only
+necessity, workflow filename/content digest, sorted unique job names, local
+receipt digest and original operation ID. Unknown/extra/duplicate/malformed input
+holds. Supply `--root`, `--config`, `--profile` and exact `--base` for the actual
+local qualification (the usual adjacent config is the default).
+
+`verify_hosted_necessity` is now called directly by the guard. It uses these
+existing sources, not a new necessity registry or narrative approval file:
+
+1. Existing local profile and checkpoint receipt: the profile bytes must match
+   the accepted base before any environment-observation command runs. Existing
+   binding/verify_receipt validate exact repository, candidate, base, profile,
+   paths, policy/environment/command selection, successful outcome, age and
+   actual hashed gate logs. The requested digest must name that real receipt.
+2. GitHub's current default branch and repository identity, legacy required
+   status checks and effective branch rulesets, through the existing native GET
+   adapter. A required context must be explicitly bound to the independently
+   observed GitHub Actions app. An EN Local Acceptance app requirement is not a
+   hosted requirement; an unbound producer does not establish a need for Actions.
+3. Actual workflow bytes at that accepted branch SHA, compared with the candidate
+   Git blob and requested workflow digest. The existing safe YAML loader derives
+   static job names, held/active state and required dependency closure. The exact
+   jobs that would run must equal that minimum closure and use supported literal
+   GitHub-hosted runner labels. Self-hosted/custom runners do not establish a paid
+   hosted requirement. Broader workflows hold.
+4. Native workflow run history, across operation IDs and with bounded pagination.
+   A usable successful result on this exact candidate is reused; incomplete,
+   pending, failed or otherwise existing originals hold for recovery, not a new
+   dispatch. Successful run conclusions alone are insufficient: actual required
+   job conclusions are checked. Incomplete history is unknown, never permission.
+5. A second read of accepted branch/rules/repository identity and local binding
+   detects changes during observation. The returned evidence names the accepted
+   owner SHA, actual rules digest, required jobs and local receipt digest.
+
+The first supported necessity rule is deliberately concrete: a static manual
+workflow containing checks required from the GitHub Actions app. Literal held
+jobs, matrices, dynamic job conditions/names/runners, reusable jobs, workflow-only
+rules and unsupported schemas hold for owner reconciliation. It does not infer
+new requirements from changed filenames or free text, waive a required check,
+change branch rules, or claim a complete GitHub expression/rules engine. Both
+legacy and ruleset-required checks are supported. Future policy forms need their
+own verified existing owner binding; unsupported is not unnecessary or waived.
+
+Separate `admission_reader` supplies existing authenticated task/spending/claim
+admission. No CLI approval JSON, arbitrary module/executable or credential is
+accepted as an authorization source. Required projection fields remain status,
+owner_ref, admission_id, task_sha256, request_sha256, operation_id, observed_at,
+expires_at, original_state, existing_evidence_sufficient, task_allowance_cents,
+budget_available_cents, reservation_cents, budget_current,
+budget_includes_outstanding and claim_state. Native vetoes remain controlling.
+The former requirement_ref/why_en_insufficient/required_jobs/
+local_receipt_current/workflow_selection_verified fields do not establish proof;
+the guard derives necessity and local/workflow validity from actual sources.
+Budget must be current, include other outstanding work and an exact existing
+RESERVED claim for the hard maximum. Available funds include this original's own
+reserved allocation, so exact-budget work is not rejected by double subtraction.
+No reservation or authority is created here. No live admission reader is
+installed by this source change; tests use explicit doubles for admission/API
+transport but real Git fixtures, workflow parsing, qualification and log checks.
+
+The production necessity GET function reuses programstart_actions_policy's
+existing github_api adapter. It has no mutation, dispatch, credential setup,
+service, queue, scheduler or new infrastructure. The accepted live route still
+owns authenticated admission, atomic claim consumption, durable operation
+receipts, last-moment revalidation and provider result recovery. Adoption and installation follow the existing DEC-027
+application-owned release route. Retain the accepted commit, installed module
+path/byte readback and offline behavior in the native owner release evidence; a
+source merge alone is not installation proof. Direct gh/connected tools and old copies are
+not intercepted. Local plan/qualify/status and original receipt reuse are intact.
+
 Before any future hosted activation, the existing responsible owner must adopt
 the actual source and integrate the existing Controller/Compute admission,
 budget and original-operation receipts. Require exact current head/base/policy

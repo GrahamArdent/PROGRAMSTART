@@ -128,8 +128,10 @@ The production necessity GET function reuses programstart_actions_policy's
 existing github_api adapter. It has no mutation, dispatch, credential setup,
 service, queue, scheduler or new infrastructure. The accepted live route still
 owns authenticated admission, atomic claim consumption, durable operation
-receipts, last-moment revalidation and provider result recovery. This source
-branch is not pushed or installed. Direct gh/connected tools and old copies are
+receipts, last-moment revalidation and provider result recovery. Adoption and installation follow the existing DEC-027
+application-owned release route. Retain the accepted commit, installed module
+path/byte readback and offline behavior in the native owner release evidence; a
+source merge alone is not installation proof. Direct gh/connected tools and old copies are
 not intercepted. Local plan/qualify/status and original receipt reuse are intact.
 
 Before any future hosted activation, the existing responsible owner must adopt

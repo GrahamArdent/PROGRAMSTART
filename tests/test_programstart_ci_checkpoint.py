@@ -15,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock, patch
 
 HERE = Path(__file__).resolve().parent
@@ -373,7 +374,7 @@ class DispatchScopeGuardTests(unittest.TestCase):
             state="ACTIVE",
             no_paid_checks=False,
         )
-        self.request = {
+        self.request: dict[str, Any] = {
             key: self.task[key] for key in ("task_id", "objective", "repository", "target", "candidate_sha", "effect")
         }
         self.request.update(estimated_cost_cents=1, hard_max_cents=2, necessity="native-only")
@@ -525,7 +526,7 @@ class SelectiveHostedTests(unittest.TestCase):
             no_paid_checks=False,
             paid_allowance_cents=25,
         )
-        self.request = {
+        self.request: dict[str, Any] = {
             key: self.task[key] for key in ("task_id", "objective", "repository", "target", "candidate_sha", "effect")
         }
         self.request.update(
@@ -559,7 +560,7 @@ class SelectiveHostedTests(unittest.TestCase):
         self.legacy = {"contexts": ["Native contract"], "checks": [{"context": "Native contract", "app_id": 15368}]}
         self.rules, self.runs = [], []
 
-    def get_api(self, route):
+    def get_api(self, route) -> Any:
         prefix = "repos/fixture/project"
         if route == prefix:
             return {"id": 123, "full_name": "fixture/project", "default_branch": "main"}

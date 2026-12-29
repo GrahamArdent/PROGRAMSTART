@@ -121,7 +121,10 @@ def verify_hosted_necessity(root, config, profile, base, request, *, api_get=Non
             from programstart_actions_policy import github_api
 
         def read_native(route):
-            return github_api("GET", route)
+            value = github_api("GET", route)
+            if value is None:
+                raise Hold("NECESSITY_EVIDENCE_UNKNOWN")
+            return value
 
         api_get = read_native
     try:
@@ -329,6 +332,8 @@ def assess_hosted(
         return hold(reason)
     if admission_reader is None:
         return hold("OWNER_ADMISSION_UNAVAILABLE")
+    if not isinstance(task_text, str) or not isinstance(request_text, str):
+        return hold("TASK_SCOPE_MISSING_OR_INVALID")
     task, request = json.loads(task_text), json.loads(request_text)
     fields = {"workflow", "workflow_sha256", "jobs", "local_receipt_sha256", "operation_id"}
     if not fields <= request.keys():

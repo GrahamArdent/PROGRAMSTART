@@ -53,6 +53,41 @@ installation performed or Controller work enrolled by this tool. A skipped held
 workflow is not gate success. Do not manufacture an empty commit to obtain a new
 attempt, relabel an old run, or reinterpret missing hosted checks as acceptance.
 
+### Scope and $0 default refusal guard
+
+The same `dispatch` command accepts optional `--task-context` and
+`--action-request` JSON declarations for pre-execution refusal diagnostics.
+There is no positive admission result: it always returns exit 2,
+`reason=HOSTED_ACTIONS_BLOCKED`, `dispatch_performed=false` and an effective
+task paid allowance of zero. Its `guard_reason` distinguishes scope, closed-task,
+no-paid, cost and missing-native-admission refusals. No Git command, local gate,
+claim, receipt write or provider call is reached on this path.
+
+Both objects require identical `task_id`, `objective`, `repository`, `target`,
+`candidate_sha` (full lowercase commit SHA) and `effect` (`ci-check` only).
+The task also requires `state` (`ACTIVE` to proceed with diagnosis) and boolean
+`no_paid_checks`; optional integer `paid_allowance_cents` defaults to zero.
+The request also requires integer `estimated_cost_cents`, integer
+`hard_max_cents` and `necessity` (`native-only`, `en-sufficient`, or a refusal
+such as `extra-confidence`). Costs are nonnegative cents; strings, booleans,
+fractions, nonfinite values, unknowns and inconsistent maxima are refused.
+Objects must have exactly these fields; duplicate keys and oversized JSON hold.
+
+An account cap or environment variable cannot supply a task allowance. An
+explicit no-paid stop beats historical allowances; a closed/held task cannot
+resume. A CI task cannot claim a PR72 release target or product-acceptance
+effect. A positive caller-declared allowance is **not** authenticated authority
+and never enables spending. Even a zero estimate retains the hosted hold.
+Existing EN proof and a desire for extra confidence do not justify hosted work.
+
+These declarations detect inconsistencies, not authenticated owner intent.
+They cannot prove a caller's matching declarations are true. Source adoption,
+native owner admission, shared budget/operation receipts and installed proof
+remain separate. Direct `gh`, connected GitHub tools, other repositories and old
+installed copies remain outside this consumer. This change does not add a new
+dispatcher, infrastructure or account-wide interception. Existing local
+`plan`, `qualify`, `status` and receipt reuse behavior remain unchanged.
+
 Before any future hosted activation, the existing responsible owner must adopt
 the actual source and integrate the existing Controller/Compute admission,
 budget and original-operation receipts. Require exact current head/base/policy

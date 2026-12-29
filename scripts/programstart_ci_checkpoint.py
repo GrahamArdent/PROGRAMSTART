@@ -28,6 +28,74 @@ class Hold(ValueError):
     """A missing or invalid prerequisite; never a successful qualification."""
 
 
+def dispatch_guard(task_text=None, request_text=None):
+    """Explain a pre-execution refusal; these declarations confer no authority.
+
+    There is deliberately no allowed/dispatch result or provider client. Even
+    matching declarations and a zero estimate retain the hosted hold. Direct
+    GitHub clients and other installed copies are outside this consumer.
+    """
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate key")
+            result[key] = value
+        return result
+
+    def reject_constant(value):
+        raise ValueError("nonfinite value")
+
+    def parse(text):
+        if type(text) is not str or not 0 < len(text) <= 16384:
+            raise ValueError("missing or oversized declaration")
+        value = json.loads(text, object_pairs_hook=unique, parse_constant=reject_constant)
+        if type(value) is not dict:
+            raise ValueError("object required")
+        return value
+
+    def cents(value):
+        return type(value) is int and 0 <= value <= 1_000_000_000
+
+    try:
+        task, request = parse(task_text), parse(request_text)
+    except (ValueError, TypeError, RecursionError):
+        return "TASK_SCOPE_MISSING_OR_INVALID"
+    scope = {"task_id", "objective", "repository", "target", "candidate_sha", "effect"}
+    if (set(task) - {"paid_allowance_cents"} != scope | {"state", "no_paid_checks"}
+            or set(request) != scope | {"estimated_cost_cents", "hard_max_cents", "necessity"}):
+        return "TASK_SCOPE_MISSING_OR_INVALID"
+    for key in scope:
+        if (type(task[key]) is not str or not 0 < len(task[key]) <= 300
+                or task[key] != task[key].strip() or any(ord(c) < 32 for c in task[key])
+                or type(request[key]) is not str or request[key] != task[key]):
+            return "OUT_OF_SCOPE"
+    if (re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", task["repository"]) is None
+            or ".." in task["repository"]
+            or re.fullmatch(r"[0-9a-f]{40}", task["candidate_sha"]) is None
+            or task["effect"] != "ci-check"):
+        return "OUT_OF_SCOPE"
+    if task["state"] != "ACTIVE":
+        return "TASK_NOT_ACTIVE"
+    if type(task["no_paid_checks"]) is not bool:
+        return "TASK_SCOPE_MISSING_OR_INVALID"
+    allowance = task.get("paid_allowance_cents", 0)
+    estimate, maximum = request["estimated_cost_cents"], request["hard_max_cents"]
+    if not all(cents(value) for value in (allowance, estimate, maximum)) or estimate > maximum:
+        return "COST_UNKNOWN_OR_INVALID"
+    if task["no_paid_checks"]:
+        return "NO_PAID_CHECKS"
+    if allowance == 0:
+        return "TASK_BUDGET_ZERO"
+    # A declaration is not owner-native spending admission. No positive-budget
+    # execution path is implemented by this local-only checkpoint.
+    if request["necessity"] == "en-sufficient":
+        return "USE_EXISTING_LOCAL_PROOF"
+    if request["necessity"] != "native-only":
+        return "HOSTED_CHECK_NOT_REQUIRED"
+    return "HOSTED_ADMISSION_NOT_IMPLEMENTED"
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
@@ -247,11 +315,15 @@ def main(argv=None):
     parser.add_argument("--base", required=True)
     parser.add_argument("--batch")
     parser.add_argument("--scope")
+    parser.add_argument("--task-context", help="JSON task declaration for refusal diagnostics; not spending authority")
+    parser.add_argument("--action-request", help="JSON proposed CI action for refusal diagnostics")
     args = parser.parse_args(argv)
     try:
         # No GH API or workflow command exists in this local-only rollout.
         if args.command == "dispatch":
-            print(json.dumps({"result": "HOLD", "reason": "HOSTED_ACTIONS_BLOCKED", "dispatch_performed": False}))
+            print(json.dumps({"result": "HOLD", "reason": "HOSTED_ACTIONS_BLOCKED",
+                              "guard_reason": dispatch_guard(args.task_context, args.action_request),
+                              "task_paid_allowance_cents": 0, "dispatch_performed": False}))
             return 2
         if args.config is None:
             args.config = str(Path(__file__).resolve().parent.relative_to(args.root.resolve()) / "ci-checkpoint.json")

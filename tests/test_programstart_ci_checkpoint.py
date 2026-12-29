@@ -357,6 +357,122 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual("HOSTED_ACTIONS_BLOCKED", json.loads(captured.getvalue())["reason"])
 
 
+class DispatchScopeGuardTests(unittest.TestCase):
+    """Exercise the real CLI refusal before any Git, gate, claim or network use."""
+
+    def setUp(self):
+        self.task = dict(task_id="ci-fix-guard", objective="ci-trigger-fix",
+                         repository="GrahamArdent/GCRM", target="ci-trigger-fix",
+                         candidate_sha="a" * 40, effect="ci-check", state="ACTIVE",
+                         no_paid_checks=False)
+        self.request = {key: self.task[key] for key in
+                        ("task_id", "objective", "repository", "target", "candidate_sha", "effect")}
+        self.request.update(estimated_cost_cents=1, hard_max_cents=2, necessity="native-only")
+
+    def refused(self, task, request, expected):
+        task = json.dumps(task) if isinstance(task, dict) else task
+        request = json.dumps(request) if isinstance(request, dict) else request
+        with contextlib.ExitStack() as stack:
+            spies = [stack.enter_context(patch.object(checkpoint, name)) for name in
+                     ("binding", "exclusive", "atomic_json", "run_gate", "safe_file")]
+            spies += [stack.enter_context(patch.object(checkpoint.subprocess, name)) for name in
+                      ("run", "check_output", "Popen")]
+            spies.append(stack.enter_context(patch("socket.socket")))
+            output = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            args = ["dispatch", "--root", "/nonexistent-no-io", "--base", "a" * 40]
+            if task is not None:
+                args += ["--task-context", task]
+            if request is not None:
+                args += ["--action-request", request]
+            self.assertEqual(2, checkpoint.main(args))
+            result = json.loads(output.getvalue())
+            self.assertEqual("HOLD", result["result"])
+            self.assertEqual("HOSTED_ACTIONS_BLOCKED", result["reason"])
+            self.assertEqual(expected, result["guard_reason"])
+            self.assertEqual(0, result["task_paid_allowance_cents"])
+            self.assertIs(False, result["dispatch_performed"])
+            for spy in spies:
+                spy.assert_not_called()
+
+    def test_missing_task_or_request_cannot_dispatch(self):
+        for task, request in [(None, self.request), (self.task, None), (None, None)]:
+            with self.subTest(task=task, request=request):
+                self.refused(task, request, "TASK_SCOPE_MISSING_OR_INVALID")
+
+    def test_exact_scope_and_candidate_must_match(self):
+        for key in ("task_id", "objective", "repository", "target", "candidate_sha", "effect"):
+            request = dict(self.request, **{key: "other"})
+            with self.subTest(key=key):
+                self.refused(self.task, request, "OUT_OF_SCOPE")
+
+    def test_ci_task_cannot_take_pr72_release_ownership(self):
+        request = dict(self.request, target="GrahamArdent/GCRM#72", effect="release")
+        self.refused(self.task, request, "OUT_OF_SCOPE")
+        # Matching caller declarations still cannot turn this consumer into a
+        # release route, or establish product acceptance from local source proof.
+        self.refused(dict(self.task, effect="PRODUCT_ACCEPTED"),
+                     dict(self.request, effect="PRODUCT_ACCEPTED"), "OUT_OF_SCOPE")
+
+    def test_closed_or_held_task_cannot_resume_checks(self):
+        for state in ("CLOSED", "HELD", None):
+            with self.subTest(state=state):
+                self.refused(dict(self.task, state=state), self.request, "TASK_NOT_ACTIVE")
+
+    def test_no_paid_stop_wins_over_historical_allowance(self):
+        self.refused(dict(self.task, no_paid_checks=True, paid_allowance_cents=1500),
+                     self.request, "NO_PAID_CHECKS")
+
+    def test_missing_task_allowance_defaults_to_zero_despite_account_cap(self):
+        with patch.dict("os.environ", {"CI_BUDGET_CENTS": "1500", "GITHUB_ACTIONS_BUDGET": "15"}):
+            self.refused(self.task, self.request, "TASK_BUDGET_ZERO")
+        self.refused(dict(self.task, paid_allowance_cents=0), self.request, "TASK_BUDGET_ZERO")
+
+    def test_free_estimate_does_not_bypass_hosted_hold(self):
+        self.refused(self.task, dict(self.request, estimated_cost_cents=0, hard_max_cents=0),
+                     "TASK_BUDGET_ZERO")
+
+    def test_declared_positive_allowance_never_authorizes_dispatch(self):
+        self.refused(dict(self.task, paid_allowance_cents=1500), self.request,
+                     "HOSTED_ADMISSION_NOT_IMPLEMENTED")
+
+    def test_local_proof_and_confidence_checks_do_not_justify_hosted(self):
+        for necessity, reason in [("en-sufficient", "USE_EXISTING_LOCAL_PROOF"),
+                                  ("extra-confidence", "HOSTED_CHECK_NOT_REQUIRED"),
+                                  (None, "HOSTED_CHECK_NOT_REQUIRED")]:
+            with self.subTest(necessity=necessity):
+                self.refused(dict(self.task, paid_allowance_cents=1500),
+                             dict(self.request, necessity=necessity), reason)
+
+    def test_unknown_or_malformed_cost_cannot_be_zero(self):
+        for key in ("estimated_cost_cents", "hard_max_cents"):
+            for value in (None, True, False, -1, 0.5, "0", float("nan"), float("inf"), 10**50):
+                with self.subTest(key=key, value=value):
+                    reason = "TASK_SCOPE_MISSING_OR_INVALID" if isinstance(value, float) and not value < float("inf") else "COST_UNKNOWN_OR_INVALID"
+                    self.refused(self.task, dict(self.request, **{key: value}), reason)
+        self.refused(self.task, dict(self.request, estimated_cost_cents=3, hard_max_cents=2),
+                     "COST_UNKNOWN_OR_INVALID")
+        for value in (None, True, -1, "1500"):
+            self.refused(dict(self.task, paid_allowance_cents=value), self.request, "COST_UNKNOWN_OR_INVALID")
+
+    def test_malformed_and_override_fields_fail_closed(self):
+        for task, request in [("[]", self.request), ("{", self.request),
+                              ('{"task_id":"x","task_id":"y"}', self.request),
+                              ("[" * 2000, self.request), (" " * 16385, self.request),
+                              (dict(self.task, no_paid_checks="false"), self.request),
+                              (self.task, dict(self.request, paid_allowance_cents=1500)),
+                              (self.task, dict(self.request, account_cap_cents=1500))]:
+            with self.subTest(task=task, request=request):
+                self.refused(task, request, "TASK_SCOPE_MISSING_OR_INVALID")
+        for key in self.task:
+            task = dict(self.task)
+            del task[key]
+            self.refused(task, self.request, "TASK_SCOPE_MISSING_OR_INVALID")
+        for key in self.request:
+            request = dict(self.request)
+            del request[key]
+            self.refused(self.task, request, "TASK_SCOPE_MISSING_OR_INVALID")
+
+
 class WorkflowHoldTests(unittest.TestCase):
     def test_real_yaml_hold_and_adverse_controls(self):
         checker = HERE / "programstart_ci_workflow_holds.py"

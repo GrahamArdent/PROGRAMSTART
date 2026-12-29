@@ -29,11 +29,10 @@ class Hold(ValueError):
 
 
 def dispatch_guard(task_text=None, request_text=None):
-    """Explain a pre-execution refusal; these declarations confer no authority.
+    """Basic preflight for legacy callers; declarations confer no authority.
 
-    There is deliberately no allowed/dispatch result or provider client. Even
-    matching declarations and a zero estimate retain the hosted hold. Direct
-    GitHub clients and other installed copies are outside this consumer.
+    assess_hosted adds the positive owner-admission path. Neither function
+    dispatches, creates a reservation or authenticates caller-supplied JSON.
     """
     def unique(pairs):
         result = {}
@@ -62,8 +61,10 @@ def dispatch_guard(task_text=None, request_text=None):
     except (ValueError, TypeError, RecursionError):
         return "TASK_SCOPE_MISSING_OR_INVALID"
     scope = {"task_id", "objective", "repository", "target", "candidate_sha", "effect"}
+    request_fields = scope | {"estimated_cost_cents", "hard_max_cents", "necessity"}
+    hosted_fields = {"workflow", "workflow_sha256", "jobs", "local_receipt_sha256", "operation_id"}
     if (set(task) - {"paid_allowance_cents"} != scope | {"state", "no_paid_checks"}
-            or set(request) != scope | {"estimated_cost_cents", "hard_max_cents", "necessity"}):
+            or set(request) not in (request_fields, request_fields | hosted_fields)):
         return "TASK_SCOPE_MISSING_OR_INVALID"
     for key in scope:
         if (type(task[key]) is not str or not 0 < len(task[key]) <= 300
@@ -87,13 +88,91 @@ def dispatch_guard(task_text=None, request_text=None):
         return "NO_PAID_CHECKS"
     if allowance == 0:
         return "TASK_BUDGET_ZERO"
-    # A declaration is not owner-native spending admission. No positive-budget
-    # execution path is implemented by this local-only checkpoint.
+    # A declaration alone is not owner-native spending admission.
     if request["necessity"] == "en-sufficient":
         return "USE_EXISTING_LOCAL_PROOF"
     if request["necessity"] != "native-only":
         return "HOSTED_CHECK_NOT_REQUIRED"
     return "HOSTED_ADMISSION_NOT_IMPLEMENTED"
+
+
+def assess_hosted(task_text=None, request_text=None, *, admission_reader=None, now=None):
+    """Selective, read-only eligibility decision using the owner's existing route.
+
+    admission_reader is a trusted HOST integration, never a CLI-selected module,
+    file or boolean. It observes existing authenticated owner/claim/budget data;
+    it must not create a claim or submit work. Tests use an explicit double.
+    No live reader is installed here. ALLOW is not dispatch/claim consumption.
+    """
+    def hold(reason):
+        return {"allowed": False, "reason": reason, "task_paid_allowance_cents": 0}
+
+    reason = dispatch_guard(task_text, request_text)
+    if reason != "HOSTED_ADMISSION_NOT_IMPLEMENTED":
+        return hold(reason)
+    if admission_reader is None:
+        return hold("OWNER_ADMISSION_UNAVAILABLE")
+    task, request = json.loads(task_text), json.loads(request_text)
+    fields = {"workflow", "workflow_sha256", "jobs", "local_receipt_sha256", "operation_id"}
+    if not fields <= request.keys():
+        return hold("HOSTED_EVIDENCE_MISSING")
+    jobs = request["jobs"]
+    if (type(request["workflow"]) is not str
+            or re.fullmatch(r"[A-Za-z0-9_.-]+\.ya?ml", request["workflow"]) is None
+            or type(jobs) is not list or not 0 < len(jobs) <= 64
+            or any(type(job) is not str or not 0 < len(job) <= 128
+                   or job != job.strip() or any(ord(c) < 32 for c in job) for job in jobs)
+            or jobs != sorted(set(jobs))
+            or type(request["local_receipt_sha256"]) is not str
+            or re.fullmatch(r"[0-9a-f]{64}", request["local_receipt_sha256"]) is None
+            or type(request["workflow_sha256"]) is not str
+            or re.fullmatch(r"[0-9a-f]{64}", request["workflow_sha256"]) is None
+            or type(request["operation_id"]) is not str
+            or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}", request["operation_id"]) is None):
+        return hold("HOSTED_EVIDENCE_INVALID")
+    task_digest, request_digest = digest(task), digest(request)
+    try:
+        admission = admission_reader(task_sha256=task_digest, request_sha256=request_digest)
+    except Exception:
+        # Unavailable/denied native reads cannot become spending authority.
+        return hold("OWNER_ADMISSION_UNAVAILABLE")
+    if (type(admission) is not dict or admission.get("status") != "APPROVED"
+            or admission.get("task_sha256") != task_digest
+            or admission.get("request_sha256") != request_digest
+            or admission.get("operation_id") != request["operation_id"]):
+        return hold("OWNER_ADMISSION_MISMATCH")
+    for key in ("owner_ref", "admission_id", "requirement_ref", "why_en_insufficient"):
+        value = admission.get(key)
+        if type(value) is not str or not value.strip() or len(value) > 2000:
+            return hold("OWNER_NECESSITY_UNPROVEN")
+    if (admission.get("required_jobs") != jobs
+            or admission.get("local_receipt_current") is not True
+            or admission.get("workflow_selection_verified") is not True):
+        return hold("REQUIRED_PROOF_MISMATCH")
+    observed, expires = admission.get("observed_at"), admission.get("expires_at")
+    current = time.time() if now is None else now
+    if (type(observed) is not int or type(expires) is not int
+            or not observed <= current < expires <= observed + 300
+            or current - observed > 60):
+        return hold("OWNER_ADMISSION_STALE")
+    if admission.get("original_state") != "NOT_SUBMITTED":
+        return hold("REUSE_OR_RECOVER_ORIGINAL")
+    if admission.get("existing_evidence_sufficient") is not False:
+        return hold("REUSE_OR_RECOVER_EVIDENCE")
+    maximum = request["hard_max_cents"]
+    budget = [admission.get(key) for key in
+              ("task_allowance_cents", "budget_available_cents", "reservation_cents")]
+    if (any(type(value) is not int or not 0 <= value <= 1_000_000_000 for value in budget)
+            or admission.get("budget_current") is not True
+            or admission.get("budget_includes_outstanding") is not True
+            or admission.get("claim_state") != "RESERVED"
+            or budget[2] != maximum
+            or maximum > min(task["paid_allowance_cents"], *budget)):
+        return hold("TASK_BUDGET_NOT_ADMITTED")
+    return {"allowed": True, "reason": "NECESSARY_AUTHORIZED_HOSTED_CI",
+            "task_paid_allowance_cents": min(task["paid_allowance_cents"], budget[0]),
+            "cost_cap_cents": maximum, "admission_id": admission["admission_id"],
+            "operation_id": request["operation_id"], "request_sha256": request_digest}
 
 
 def digest(value):
@@ -306,9 +385,9 @@ def qualify(root, config, profile, base, batch, scope):
         return record, False
 
 
-def main(argv=None):
+def main(argv=None, *, admission_reader=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["plan", "qualify", "status", "dispatch"])
+    parser.add_argument("command", choices=["plan", "qualify", "status", "assess", "dispatch"])
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--config", default=None)
     parser.add_argument("--profile", default="checkpoint-source")
@@ -320,10 +399,16 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         # No GH API or workflow command exists in this local-only rollout.
-        if args.command == "dispatch":
+        if args.command in {"assess", "dispatch"}:
+            decision = assess_hosted(args.task_context, args.action_request, admission_reader=admission_reader)
+            if args.command == "assess":
+                print(json.dumps({**decision, "result": "ELIGIBLE" if decision["allowed"] else "HOLD",
+                                  "dispatch_performed": False, "execution_permitted": False}))
+                return 0 if decision["allowed"] else 2
             print(json.dumps({"result": "HOLD", "reason": "HOSTED_ACTIONS_BLOCKED",
-                              "guard_reason": dispatch_guard(args.task_context, args.action_request),
-                              "task_paid_allowance_cents": 0, "dispatch_performed": False}))
+                              "guard_reason": decision["reason"], "eligible": decision["allowed"],
+                              "task_paid_allowance_cents": decision["task_paid_allowance_cents"],
+                              "dispatch_performed": False, "execution_permitted": False}))
             return 2
         if args.config is None:
             args.config = str(Path(__file__).resolve().parent.relative_to(args.root.resolve()) / "ci-checkpoint.json")

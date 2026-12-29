@@ -53,40 +53,82 @@ installation performed or Controller work enrolled by this tool. A skipped held
 workflow is not gate success. Do not manufacture an empty commit to obtain a new
 attempt, relabel an old run, or reinterpret missing hosted checks as acceptance.
 
-### Scope and $0 default refusal guard
+### Selective hosted CI assessment and $0 default
 
-The same `dispatch` command accepts optional `--task-context` and
-`--action-request` JSON declarations for pre-execution refusal diagnostics.
-There is no positive admission result: it always returns exit 2,
-`reason=HOSTED_ACTIONS_BLOCKED`, `dispatch_performed=false` and an effective
-task paid allowance of zero. Its `guard_reason` distinguishes scope, closed-task,
-no-paid, cost and missing-native-admission refusals. No Git command, local gate,
-claim, receipt write or provider call is reached on this path.
+The existing command provides read-only `assess` as well as local `plan`,
+`qualify`, `status` and held `dispatch`. Necessary, authorized hosted checks can
+now receive `ELIGIBLE` (exit 0). Other requests receive `HOLD` (exit 2). An
+eligibility decision never launches CI: both outcomes explicitly report
+`dispatch_performed=false` and `execution_permitted=false`. `dispatch` retains
+the existing source-rollout hold even for an eligible assessment.
 
-Both objects require identical `task_id`, `objective`, `repository`, `target`,
-`candidate_sha` (full lowercase commit SHA) and `effect` (`ci-check` only).
-The task also requires `state` (`ACTIVE` to proceed with diagnosis) and boolean
-`no_paid_checks`; optional integer `paid_allowance_cents` defaults to zero.
-The request also requires integer `estimated_cost_cents`, integer
-`hard_max_cents` and `necessity` (`native-only`, `en-sufficient`, or a refusal
-such as `extra-confidence`). Costs are nonnegative cents; strings, booleans,
-fractions, nonfinite values, unknowns and inconsistent maxima are refused.
-Objects must have exactly these fields; duplicate keys and oversized JSON hold.
+This corrects the previous refusal-only guard. The target policy is routine
+checks on EN, with the smallest owner-required hosted job set when EN cannot
+satisfy that requirement. Account headroom and extra confidence are not reasons
+to run CI. Missing task spending allowance still defaults to $0; a positive
+caller-declared allowance alone never supplies authority.
 
-An account cap or environment variable cannot supply a task allowance. An
-explicit no-paid stop beats historical allowances; a closed/held task cannot
-resume. A CI task cannot claim a PR72 release target or product-acceptance
-effect. A positive caller-declared allowance is **not** authenticated authority
-and never enables spending. Even a zero estimate retains the hosted hold.
-Existing EN proof and a desire for extra confidence do not justify hosted work.
+`--task-context` and `--action-request` take bounded JSON objects. Both require
+identical `task_id`, `objective`, `repository`, `target`, `candidate_sha` and
+`effect` (`ci-check` only). The task requires `state=ACTIVE`, boolean
+`no_paid_checks=false` and an explicit positive `paid_allowance_cents` for hosted
+eligibility. The request requires integer `estimated_cost_cents` and
+`hard_max_cents`, `necessity=native-only`, exact `workflow` filename,
+`workflow_sha256`, sorted unique `jobs`, `local_receipt_sha256` and stable
+`operation_id`. Booleans, strings, negative, fractional, nonfinite or unknown
+costs, duplicate/extra fields and malformed identities hold. Legacy requests
+without hosted proof fields remain refusal-compatible; they cannot be eligible.
 
-These declarations detect inconsistencies, not authenticated owner intent.
-They cannot prove a caller's matching declarations are true. Source adoption,
-native owner admission, shared budget/operation receipts and installed proof
-remain separate. Direct `gh`, connected GitHub tools, other repositories and old
-installed copies remain outside this consumer. This change does not add a new
-dispatcher, infrastructure or account-wide interception. Existing local
-`plan`, `qualify`, `status` and receipt reuse behavior remain unchanged.
+A positive result additionally requires `main(..., admission_reader=...)` or
+`assess_hosted(..., admission_reader=...)` to receive an accepted host-owned
+reader of the existing native owner admission. No CLI flag selects a reader,
+approval JSON, executable or alternate credentials. The default is no reader
+and therefore HOLD. A test double is not native admission; no live reader is
+installed or authenticated by this source change.
+
+The reader accepts only task/request SHA-256 bindings and returns its trusted
+projection of existing authenticated owner records. It must be read-only and
+must NOT create claims, reserve money, dispatch, retry or reinterpret an unsigned
+file as approval. The projection is this consumer's integration contract, not
+a new ledger, registry, authority source or generic provider adapter:
+
+- APPROVED status, exact task/request digests and original operation ID;
+- nonempty owner/admission IDs, requirement reference and why EN is insufficient;
+- exact required jobs, a current local receipt, and verification that the pinned
+  workflow actually selects only that required job set, including unavoidable
+  admission/final jobs; listing a small set while running a broad matrix fails;
+- observation no more than 60 seconds old, with expiry within 300 seconds of
+  observation, and no expired or future-dated snapshot;
+- original operation NOT_SUBMITTED and explicit insufficient existing evidence
+  for this exact candidate/requirement (look up useful runs across operation IDs);
+- current task allowance and available budget including outstanding work,
+  with the existing owner-native RESERVED claim for exactly the hard maximum.
+
+Required keys are `status`, `owner_ref`, `admission_id`, `task_sha256`,
+`request_sha256`, `operation_id`, `required_jobs`, `requirement_ref`,
+`why_en_insufficient`, `local_receipt_current`, `workflow_selection_verified`,
+`observed_at`, `expires_at`, `original_state`, `existing_evidence_sufficient`,
+`task_allowance_cents`, `budget_available_cents`, `reservation_cents`,
+`budget_current`, `budget_includes_outstanding`, and `claim_state`.
+All proof/currentness flags require actual booleans. The hard maximum must fit
+both the task declaration and native task/remaining/reserved budgets. Missing,
+denied, stale, mismatched or unknown evidence holds. Existing/unknown originals
+must be reused or recovered, not retried through a fresh operation ID. An explicit
+no-paid stop or closed task holds before the reader is called. PR72 release or
+product-acceptance effects remain outside this CI-only route.
+
+`budget_available_cents` means the amount available to this original operation
+after other outstanding work is accounted for, including this operation's own
+reserved allocation. Do not subtract its reservation twice. An exact-budget
+authorized check can be eligible; the guard does not insist on spare headroom.
+
+The accepted native route still owns authentication, atomic single-use claim
+consumption, durable operation receipts, revalidation at the effect boundary,
+actual workflow/job selection and provider result recovery. This assessment
+neither implements those facilities nor replaces them; no new infrastructure is
+introduced. A later live integration must qualify that existing boundary before
+executing. Direct `gh`, connected GitHub tools and old installed copies remain
+outside this consumer. Local qualification/status and receipt reuse are unchanged.
 
 Before any future hosted activation, the existing responsible owner must adopt
 the actual source and integrate the existing Controller/Compute admission,

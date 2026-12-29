@@ -13,7 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE / "programstart_ci_checkpoint.py"
@@ -433,7 +433,7 @@ class DispatchScopeGuardTests(unittest.TestCase):
 
     def test_declared_positive_allowance_never_authorizes_dispatch(self):
         self.refused(dict(self.task, paid_allowance_cents=1500), self.request,
-                     "HOSTED_ADMISSION_NOT_IMPLEMENTED")
+                     "OWNER_ADMISSION_UNAVAILABLE")
 
     def test_local_proof_and_confidence_checks_do_not_justify_hosted(self):
         for necessity, reason in [("en-sufficient", "USE_EXISTING_LOCAL_PROOF"),
@@ -471,6 +471,139 @@ class DispatchScopeGuardTests(unittest.TestCase):
             request = dict(self.request)
             del request[key]
             self.refused(self.task, request, "TASK_SCOPE_MISSING_OR_INVALID")
+
+
+class SelectiveHostedTests(unittest.TestCase):
+    """Owner reader is a test double; no native approval or run is fabricated."""
+
+    def setUp(self):
+        self.task = dict(task_id="fixture-ci-task", objective="ci-trigger-fix",
+                         repository="fixture/project", target="ci-contract", candidate_sha="a" * 40,
+                         effect="ci-check", state="ACTIVE", no_paid_checks=False, paid_allowance_cents=25)
+        self.request = {key: self.task[key] for key in
+                        ("task_id", "objective", "repository", "target", "candidate_sha", "effect")}
+        self.request.update(estimated_cost_cents=5, hard_max_cents=8, necessity="native-only",
+                            workflow="contract.yml", jobs=["Native contract"],
+                            workflow_sha256="c" * 64, local_receipt_sha256="b" * 64, operation_id="fixture-original-01")
+        self.admission = dict(status="APPROVED", owner_ref="fixture-owner#1", admission_id="fixture-admission-01",
+                              task_sha256=checkpoint.digest(self.task), request_sha256=checkpoint.digest(self.request),
+                              operation_id="fixture-original-01", required_jobs=["Native contract"],
+                              requirement_ref="fixture-required-check#1", why_en_insufficient="Independent hosted environment required",
+                              local_receipt_current=True, workflow_selection_verified=True,
+                              existing_evidence_sufficient=False, observed_at=1000, expires_at=1100,
+                              original_state="NOT_SUBMITTED", claim_state="RESERVED", task_allowance_cents=25,
+                              budget_available_cents=30, reservation_cents=8,
+                              budget_current=True, budget_includes_outstanding=True)
+
+    def assess(self, *, admission=None, task=None, request=None, reader=None, command="assess", reads=1):
+        task = self.task if task is None else task
+        request = self.request if request is None else request
+        reader = Mock(return_value=self.admission if admission is None else admission) if reader is None else reader
+        with contextlib.ExitStack() as stack:
+            spies = [stack.enter_context(patch.object(checkpoint, name)) for name in
+                     ("binding", "exclusive", "atomic_json", "run_gate", "safe_file")]
+            spies += [stack.enter_context(patch.object(checkpoint.subprocess, name)) for name in
+                      ("run", "check_output", "Popen")]
+            spies.append(stack.enter_context(patch("socket.socket")))
+            stack.enter_context(patch.object(checkpoint.time, "time", return_value=1000))
+            output = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            code = checkpoint.main([command, "--root", "/nonexistent-no-io", "--base", "a" * 40,
+                                    "--task-context", json.dumps(task), "--action-request", json.dumps(request)],
+                                   admission_reader=reader)
+            result = json.loads(output.getvalue())
+            self.assertFalse(result["dispatch_performed"])
+            self.assertFalse(result["execution_permitted"])
+            for spy in spies:
+                spy.assert_not_called()
+            self.assertEqual(reads, reader.call_count)
+            if reads:
+                reader.assert_called_once_with(task_sha256=checkpoint.digest(task), request_sha256=checkpoint.digest(request))
+            self.assertEqual(0 if result.get("allowed") else 2, code)
+            return result
+
+    def test_necessary_authorized_minimum_job_set_is_eligible(self):
+        result = self.assess()
+        self.assertTrue(result["allowed"])
+        self.assertEqual("ELIGIBLE", result["result"])
+        self.assertEqual("NECESSARY_AUTHORIZED_HOSTED_CI", result["reason"])
+        self.assertEqual(8, result["cost_cap_cents"])
+        self.assertEqual(25, result["task_paid_allowance_cents"])
+
+    def test_source_dispatch_still_never_submits_an_eligible_assessment(self):
+        result = self.assess(command="dispatch")
+        self.assertTrue(result["eligible"])
+        self.assertEqual("HOSTED_ACTIONS_BLOCKED", result["reason"])
+
+    def test_exact_reserved_budget_is_eligible_without_double_counting_it(self):
+        result = self.assess(admission=dict(self.admission, task_allowance_cents=8, budget_available_cents=8))
+        self.assertTrue(result["allowed"])
+        self.assertEqual(8,result["task_paid_allowance_cents"])
+
+    def test_caller_json_cannot_self_approve(self):
+        result = self.assess(request=dict(self.request, authorized=True), reads=0)
+        self.assertFalse(result["allowed"])
+        self.assertEqual("TASK_SCOPE_MISSING_OR_INVALID", result["reason"])
+        reader = Mock(side_effect=PermissionError("owner read denied"))
+        self.assertEqual("OWNER_ADMISSION_UNAVAILABLE", self.assess(reader=reader)["reason"])
+
+    def test_denied_missing_or_mixed_admission_never_eligible(self):
+        for update in ({"status":"DENIED"}, {"task_sha256":"f"*64}, {"request_sha256":"f"*64},
+                       {"operation_id":"other-original"}):
+            with self.subTest(update=update):
+                self.assertEqual("OWNER_ADMISSION_MISMATCH", self.assess(admission=dict(self.admission, **update))["reason"])
+        for key in self.admission:
+            record=dict(self.admission);del record[key]
+            with self.subTest(missing=key):
+                self.assertFalse(self.assess(admission=record)["allowed"])
+
+    def test_exact_jobs_receipt_and_hosted_necessity_are_required(self):
+        for update in ({"required_jobs":["Native contract", "Unnecessary suite"]}, {"local_receipt_current":False},
+                       {"local_receipt_current":"true"}, {"workflow_selection_verified":False}):
+            with self.subTest(update=update):
+                self.assertEqual("REQUIRED_PROOF_MISMATCH", self.assess(admission=dict(self.admission, **update))["reason"])
+        for key in ("owner_ref", "admission_id", "requirement_ref", "why_en_insufficient"):
+            self.assertEqual("OWNER_NECESSITY_UNPROVEN", self.assess(admission=dict(self.admission, **{key:""}))["reason"])
+        for necessity in ("en-sufficient", "extra-confidence"):
+            self.assertFalse(self.assess(request=dict(self.request, necessity=necessity), reads=0)["allowed"])
+
+    def test_broader_request_with_rebound_hash_still_needs_exact_owner_jobs(self):
+        request=dict(self.request,jobs=["Native contract", "Unnecessary suite"])
+        admission=dict(self.admission, request_sha256=checkpoint.digest(request))
+        self.assertEqual("REQUIRED_PROOF_MISMATCH", self.assess(request=request,admission=admission)["reason"])
+
+    def test_missing_stale_future_or_unbounded_snapshot_is_not_authority(self):
+        for update in ({"observed_at":939}, {"observed_at":1001}, {"expires_at":1000}, {"expires_at":1301},
+                       {"expires_at":True}, {"observed_at":"1000"}):
+            with self.subTest(update=update):
+                self.assertEqual("OWNER_ADMISSION_STALE", self.assess(admission=dict(self.admission, **update))["reason"])
+
+    def test_existing_unknown_or_consumed_original_does_not_get_another_run(self):
+        for state in ("UNKNOWN", "PENDING", "SUCCEEDED", "FAILED", None):
+            self.assertEqual("REUSE_OR_RECOVER_ORIGINAL", self.assess(admission=dict(self.admission,original_state=state))["reason"])
+        self.assertEqual("TASK_BUDGET_NOT_ADMITTED", self.assess(admission=dict(self.admission,claim_state="CONSUMED"))["reason"])
+        for sufficient in (True,None):
+            self.assertEqual("REUSE_OR_RECOVER_EVIDENCE",self.assess(admission=dict(self.admission,existing_evidence_sufficient=sufficient))["reason"])
+
+    def test_native_task_budget_and_atomic_claim_bound_the_hard_maximum(self):
+        for update in ({"task_allowance_cents":7}, {"budget_available_cents":7}, {"reservation_cents":7},
+                       {"reservation_cents":9}, {"task_allowance_cents":True}, {"budget_current":False},
+                       {"budget_includes_outstanding":False}, {"claim_state":"UNKNOWN"}):
+            with self.subTest(update=update):
+                self.assertEqual("TASK_BUDGET_NOT_ADMITTED", self.assess(admission=dict(self.admission, **update))["reason"])
+        for task,reason in [(dict(self.task,no_paid_checks=True),"NO_PAID_CHECKS"),
+                            (dict(self.task,state="CLOSED"),"TASK_NOT_ACTIVE"),
+                            ({key:value for key,value in self.task.items() if key!="paid_allowance_cents"},"TASK_BUDGET_ZERO")]:
+            self.assertEqual(reason,self.assess(task=task,reads=0)["reason"])
+
+    def test_bad_job_workflow_receipt_and_operation_fields_never_reach_owner(self):
+        for update in ({"jobs":[]},{"jobs":["Native contract","Native contract"]},{"jobs":[None]},
+                       {"workflow":"../release.yml"},{"workflow_sha256":"old"},
+                       {"local_receipt_sha256":"old"},{"operation_id":"bad id"}):
+            with self.subTest(update=update):
+                self.assertEqual("HOSTED_EVIDENCE_INVALID",self.assess(request=dict(self.request,**update),reads=0)["reason"])
+        request=dict(self.request)
+        for key in ("workflow","workflow_sha256","jobs","local_receipt_sha256","operation_id"):del request[key]
+        self.assertEqual("HOSTED_EVIDENCE_MISSING",self.assess(request=request,reads=0)["reason"])
 
 
 class WorkflowHoldTests(unittest.TestCase):

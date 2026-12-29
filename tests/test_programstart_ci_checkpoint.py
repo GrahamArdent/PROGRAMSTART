@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import contextlib
 import base64
+import contextlib
 import copy
 import hashlib
 import importlib
@@ -363,22 +363,30 @@ class DispatchScopeGuardTests(unittest.TestCase):
     """Exercise the real CLI refusal before any Git, gate, claim or network use."""
 
     def setUp(self):
-        self.task = dict(task_id="ci-fix-guard", objective="ci-trigger-fix",
-                         repository="GrahamArdent/GCRM", target="ci-trigger-fix",
-                         candidate_sha="a" * 40, effect="ci-check", state="ACTIVE",
-                         no_paid_checks=False)
-        self.request = {key: self.task[key] for key in
-                        ("task_id", "objective", "repository", "target", "candidate_sha", "effect")}
+        self.task = dict(
+            task_id="ci-fix-guard",
+            objective="ci-trigger-fix",
+            repository="GrahamArdent/GCRM",
+            target="ci-trigger-fix",
+            candidate_sha="a" * 40,
+            effect="ci-check",
+            state="ACTIVE",
+            no_paid_checks=False,
+        )
+        self.request = {
+            key: self.task[key] for key in ("task_id", "objective", "repository", "target", "candidate_sha", "effect")
+        }
         self.request.update(estimated_cost_cents=1, hard_max_cents=2, necessity="native-only")
 
     def refused(self, task, request, expected):
         task = json.dumps(task) if isinstance(task, dict) else task
         request = json.dumps(request) if isinstance(request, dict) else request
         with contextlib.ExitStack() as stack:
-            spies = [stack.enter_context(patch.object(checkpoint, name)) for name in
-                     ("binding", "exclusive", "atomic_json", "run_gate", "safe_file")]
-            spies += [stack.enter_context(patch.object(checkpoint.subprocess, name)) for name in
-                      ("run", "check_output", "Popen")]
+            spies = [
+                stack.enter_context(patch.object(checkpoint, name))
+                for name in ("binding", "exclusive", "atomic_json", "run_gate", "safe_file")
+            ]
+            spies += [stack.enter_context(patch.object(checkpoint.subprocess, name)) for name in ("run", "check_output", "Popen")]
             spies.append(stack.enter_context(patch("socket.socket")))
             output = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
             args = ["dispatch", "--root", "/nonexistent-no-io", "--base", "a" * 40]
@@ -412,8 +420,7 @@ class DispatchScopeGuardTests(unittest.TestCase):
         self.refused(self.task, request, "OUT_OF_SCOPE")
         # Matching caller declarations still cannot turn this consumer into a
         # release route, or establish product acceptance from local source proof.
-        self.refused(dict(self.task, effect="PRODUCT_ACCEPTED"),
-                     dict(self.request, effect="PRODUCT_ACCEPTED"), "OUT_OF_SCOPE")
+        self.refused(dict(self.task, effect="PRODUCT_ACCEPTED"), dict(self.request, effect="PRODUCT_ACCEPTED"), "OUT_OF_SCOPE")
 
     def test_closed_or_held_task_cannot_resume_checks(self):
         for state in ("CLOSED", "HELD", None):
@@ -421,8 +428,7 @@ class DispatchScopeGuardTests(unittest.TestCase):
                 self.refused(dict(self.task, state=state), self.request, "TASK_NOT_ACTIVE")
 
     def test_no_paid_stop_wins_over_historical_allowance(self):
-        self.refused(dict(self.task, no_paid_checks=True, paid_allowance_cents=1500),
-                     self.request, "NO_PAID_CHECKS")
+        self.refused(dict(self.task, no_paid_checks=True, paid_allowance_cents=1500), self.request, "NO_PAID_CHECKS")
 
     def test_missing_task_allowance_defaults_to_zero_despite_account_cap(self):
         with patch.dict("os.environ", {"CI_BUDGET_CENTS": "1500", "GITHUB_ACTIONS_BUDGET": "15"}):
@@ -430,39 +436,45 @@ class DispatchScopeGuardTests(unittest.TestCase):
         self.refused(dict(self.task, paid_allowance_cents=0), self.request, "TASK_BUDGET_ZERO")
 
     def test_free_estimate_does_not_bypass_hosted_hold(self):
-        self.refused(self.task, dict(self.request, estimated_cost_cents=0, hard_max_cents=0),
-                     "TASK_BUDGET_ZERO")
+        self.refused(self.task, dict(self.request, estimated_cost_cents=0, hard_max_cents=0), "TASK_BUDGET_ZERO")
 
     def test_declared_positive_allowance_never_authorizes_dispatch(self):
-        self.refused(dict(self.task, paid_allowance_cents=1500), self.request,
-                     "OWNER_ADMISSION_UNAVAILABLE")
+        self.refused(dict(self.task, paid_allowance_cents=1500), self.request, "OWNER_ADMISSION_UNAVAILABLE")
 
     def test_local_proof_and_confidence_checks_do_not_justify_hosted(self):
-        for necessity, reason in [("en-sufficient", "USE_EXISTING_LOCAL_PROOF"),
-                                  ("extra-confidence", "HOSTED_CHECK_NOT_REQUIRED"),
-                                  (None, "HOSTED_CHECK_NOT_REQUIRED")]:
+        for necessity, reason in [
+            ("en-sufficient", "USE_EXISTING_LOCAL_PROOF"),
+            ("extra-confidence", "HOSTED_CHECK_NOT_REQUIRED"),
+            (None, "HOSTED_CHECK_NOT_REQUIRED"),
+        ]:
             with self.subTest(necessity=necessity):
-                self.refused(dict(self.task, paid_allowance_cents=1500),
-                             dict(self.request, necessity=necessity), reason)
+                self.refused(dict(self.task, paid_allowance_cents=1500), dict(self.request, necessity=necessity), reason)
 
     def test_unknown_or_malformed_cost_cannot_be_zero(self):
         for key in ("estimated_cost_cents", "hard_max_cents"):
             for value in (None, True, False, -1, 0.5, "0", float("nan"), float("inf"), 10**50):
                 with self.subTest(key=key, value=value):
-                    reason = "TASK_SCOPE_MISSING_OR_INVALID" if isinstance(value, float) and not value < float("inf") else "COST_UNKNOWN_OR_INVALID"
+                    reason = (
+                        "TASK_SCOPE_MISSING_OR_INVALID"
+                        if isinstance(value, float) and not value < float("inf")
+                        else "COST_UNKNOWN_OR_INVALID"
+                    )
                     self.refused(self.task, dict(self.request, **{key: value}), reason)
-        self.refused(self.task, dict(self.request, estimated_cost_cents=3, hard_max_cents=2),
-                     "COST_UNKNOWN_OR_INVALID")
+        self.refused(self.task, dict(self.request, estimated_cost_cents=3, hard_max_cents=2), "COST_UNKNOWN_OR_INVALID")
         for value in (None, True, -1, "1500"):
             self.refused(dict(self.task, paid_allowance_cents=value), self.request, "COST_UNKNOWN_OR_INVALID")
 
     def test_malformed_and_override_fields_fail_closed(self):
-        for task, request in [("[]", self.request), ("{", self.request),
-                              ('{"task_id":"x","task_id":"y"}', self.request),
-                              ("[" * 2000, self.request), (" " * 16385, self.request),
-                              (dict(self.task, no_paid_checks="false"), self.request),
-                              (self.task, dict(self.request, paid_allowance_cents=1500)),
-                              (self.task, dict(self.request, account_cap_cents=1500))]:
+        for task, request in [
+            ("[]", self.request),
+            ("{", self.request),
+            ('{"task_id":"x","task_id":"y"}', self.request),
+            ("[" * 2000, self.request),
+            (" " * 16385, self.request),
+            (dict(self.task, no_paid_checks="false"), self.request),
+            (self.task, dict(self.request, paid_allowance_cents=1500)),
+            (self.task, dict(self.request, account_cap_cents=1500)),
+        ]:
             with self.subTest(task=task, request=request):
                 self.refused(task, request, "TASK_SCOPE_MISSING_OR_INVALID")
         for key in self.task:
@@ -485,9 +497,11 @@ class SelectiveHostedTests(unittest.TestCase):
         self.local = CheckpointTests()
         self.local.setUp()
         self.addCleanup(self.local.doCleanups)
-        self.workflow = workflow or ("on:\n  workflow_dispatch:\njobs:\n  native:\n"
-                                     "    name: Native contract\n    runs-on: windows-latest\n"
-                                     "    steps:\n      - run: echo fixture\n")
+        self.workflow = workflow or (
+            "on:\n  workflow_dispatch:\njobs:\n  native:\n"
+            "    name: Native contract\n    runs-on: windows-latest\n"
+            "    steps:\n      - run: echo fixture\n"
+        )
         folder = self.local.root / ".github/workflows"
         folder.mkdir(parents=True)
         (folder / "contract.yml").write_text(self.workflow)
@@ -500,44 +514,73 @@ class SelectiveHostedTests(unittest.TestCase):
         path = checkpoint.receipt_path(self.local.root, record["identity"])
         checkpoint.atomic_json(path, record)
         self.receipt_path = path
-        self.task = dict(task_id="fixture-ci-task", objective="ci-trigger-fix",
-                         repository="fixture/project", target="ci-contract", candidate_sha=self.local.git("rev-parse","HEAD"),
-                         effect="ci-check", state="ACTIVE", no_paid_checks=False, paid_allowance_cents=25)
-        self.request = {key: self.task[key] for key in
-                        ("task_id", "objective", "repository", "target", "candidate_sha", "effect")}
-        self.request.update(estimated_cost_cents=5, hard_max_cents=8, necessity="native-only",
-                            workflow="contract.yml", jobs=["Native contract"],
-                            workflow_sha256=hashlib.sha256(self.workflow.encode()).hexdigest(),
-                            local_receipt_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),operation_id="fixture-original-01")
-        self.admission = dict(status="APPROVED", owner_ref="fixture-owner#1", admission_id="fixture-admission-01",
-                              task_sha256=checkpoint.digest(self.task), request_sha256=checkpoint.digest(self.request),
-                              operation_id="fixture-original-01",
-                              existing_evidence_sufficient=False, observed_at=1000, expires_at=1100,
-                              original_state="NOT_SUBMITTED", claim_state="RESERVED", task_allowance_cents=25,
-                              budget_available_cents=30, reservation_cents=8,
-                              budget_current=True, budget_includes_outstanding=True)
-        self.legacy = {"contexts": ["Native contract"], "checks": [{"context":"Native contract","app_id":15368}]}
+        self.task = dict(
+            task_id="fixture-ci-task",
+            objective="ci-trigger-fix",
+            repository="fixture/project",
+            target="ci-contract",
+            candidate_sha=self.local.git("rev-parse", "HEAD"),
+            effect="ci-check",
+            state="ACTIVE",
+            no_paid_checks=False,
+            paid_allowance_cents=25,
+        )
+        self.request = {
+            key: self.task[key] for key in ("task_id", "objective", "repository", "target", "candidate_sha", "effect")
+        }
+        self.request.update(
+            estimated_cost_cents=5,
+            hard_max_cents=8,
+            necessity="native-only",
+            workflow="contract.yml",
+            jobs=["Native contract"],
+            workflow_sha256=hashlib.sha256(self.workflow.encode()).hexdigest(),
+            local_receipt_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+            operation_id="fixture-original-01",
+        )
+        self.admission = dict(
+            status="APPROVED",
+            owner_ref="fixture-owner#1",
+            admission_id="fixture-admission-01",
+            task_sha256=checkpoint.digest(self.task),
+            request_sha256=checkpoint.digest(self.request),
+            operation_id="fixture-original-01",
+            existing_evidence_sufficient=False,
+            observed_at=1000,
+            expires_at=1100,
+            original_state="NOT_SUBMITTED",
+            claim_state="RESERVED",
+            task_allowance_cents=25,
+            budget_available_cents=30,
+            reservation_cents=8,
+            budget_current=True,
+            budget_includes_outstanding=True,
+        )
+        self.legacy = {"contexts": ["Native contract"], "checks": [{"context": "Native contract", "app_id": 15368}]}
         self.rules, self.runs = [], []
 
     def get_api(self, route):
         prefix = "repos/fixture/project"
         if route == prefix:
-            return {"id":123,"full_name":"fixture/project","default_branch":"main"}
+            return {"id": 123, "full_name": "fixture/project", "default_branch": "main"}
         if route == prefix + "/branches/main":
-            return {"commit":{"sha":self.local.base}}
+            return {"commit": {"sha": self.local.base}}
         if route == prefix + "/branches/main/protection/required_status_checks":
             return copy.deepcopy(self.legacy)
         if route == prefix + "/rules/branches/main":
             return copy.deepcopy(self.rules)
         if route == "apps/github-actions":
-            return {"id":15368,"slug":"github-actions","owner":{"login":"github"}}
+            return {"id": 15368, "slug": "github-actions", "owner": {"login": "github"}}
         if route == prefix + "/contents/.github/workflows/contract.yml?ref=" + self.local.base:
-            return {"path":".github/workflows/contract.yml","encoding":"base64",
-                    "content":base64.b64encode(self.workflow.encode()).decode()}
+            return {
+                "path": ".github/workflows/contract.yml",
+                "encoding": "base64",
+                "content": base64.b64encode(self.workflow.encode()).decode(),
+            }
         if route.startswith(prefix + "/actions/workflows/contract.yml/runs?"):
-            return {"workflow_runs":copy.deepcopy(self.runs)}
+            return {"workflow_runs": copy.deepcopy(self.runs)}
         if route == prefix + "/actions/runs/100/jobs?per_page=100":
-            return {"total_count":1,"jobs":[{"name":"Native contract","conclusion":"success"}]}
+            return {"total_count": 1, "jobs": [{"name": "Native contract", "conclusion": "success"}]}
         raise AssertionError("unexpected API read: " + route)
 
     def assess(self, *, admission=None, task=None, request=None, reader=None, command="assess", reads=1, api_get=None):
@@ -545,15 +588,29 @@ class SelectiveHostedTests(unittest.TestCase):
         request = self.request if request is None else request
         reader = Mock(return_value=self.admission if admission is None else admission) if reader is None else reader
         with contextlib.ExitStack() as stack:
-            spies = [stack.enter_context(patch.object(checkpoint, name)) for name in
-                     ("exclusive", "atomic_json", "run_gate")]
+            spies = [stack.enter_context(patch.object(checkpoint, name)) for name in ("exclusive", "atomic_json", "run_gate")]
             spies.append(stack.enter_context(patch("socket.socket")))
             stack.enter_context(patch.object(checkpoint.time, "time", return_value=1000))
             output = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
-            code = checkpoint.main([command, "--root", str(self.local.root), "--base", self.local.base,
-                                    "--config","profile.json","--profile","source",
-                                    "--task-context", json.dumps(task), "--action-request", json.dumps(request)],
-                                   admission_reader=reader, api_get=self.get_api if api_get is None else api_get)
+            code = checkpoint.main(
+                [
+                    command,
+                    "--root",
+                    str(self.local.root),
+                    "--base",
+                    self.local.base,
+                    "--config",
+                    "profile.json",
+                    "--profile",
+                    "source",
+                    "--task-context",
+                    json.dumps(task),
+                    "--action-request",
+                    json.dumps(request),
+                ],
+                admission_reader=reader,
+                api_get=self.get_api if api_get is None else api_get,
+            )
             result = json.loads(output.getvalue())
             self.assertFalse(result["dispatch_performed"])
             self.assertFalse(result["execution_permitted"])
@@ -581,7 +638,7 @@ class SelectiveHostedTests(unittest.TestCase):
     def test_exact_reserved_budget_is_eligible_without_double_counting_it(self):
         result = self.assess(admission=dict(self.admission, task_allowance_cents=8, budget_available_cents=8))
         self.assertTrue(result["allowed"])
-        self.assertEqual(8,result["task_paid_allowance_cents"])
+        self.assertEqual(8, result["task_paid_allowance_cents"])
 
     def test_caller_json_cannot_self_approve(self):
         result = self.assess(request=dict(self.request, authorized=True), reads=0)
@@ -591,147 +648,223 @@ class SelectiveHostedTests(unittest.TestCase):
         self.assertEqual("OWNER_ADMISSION_UNAVAILABLE", self.assess(reader=reader)["reason"])
 
     def test_denied_missing_or_mixed_admission_never_eligible(self):
-        for update in ({"status":"DENIED"}, {"task_sha256":"f"*64}, {"request_sha256":"f"*64},
-                       {"operation_id":"other-original"}):
+        for update in (
+            {"status": "DENIED"},
+            {"task_sha256": "f" * 64},
+            {"request_sha256": "f" * 64},
+            {"operation_id": "other-original"},
+        ):
             with self.subTest(update=update):
                 self.assertEqual("OWNER_ADMISSION_MISMATCH", self.assess(admission=dict(self.admission, **update))["reason"])
         for key in self.admission:
-            record=dict(self.admission);del record[key]
+            record = dict(self.admission)
+            del record[key]
             with self.subTest(missing=key):
                 self.assertFalse(self.assess(admission=record)["allowed"])
 
     def test_exact_jobs_receipt_and_hosted_necessity_are_required(self):
         # Neither prose nor old projection flags are needed when the actual
         # native rule, pinned workflow and receipt verify.
-        self.assertTrue(self.assess(admission=dict(self.admission, why_en_insufficient="",
-                        local_receipt_current=False,workflow_selection_verified=False))["allowed"])
+        self.assertTrue(
+            self.assess(
+                admission=dict(
+                    self.admission, why_en_insufficient="", local_receipt_current=False, workflow_selection_verified=False
+                )
+            )["allowed"]
+        )
         self.legacy["checks"][0]["app_id"] = 6436167
-        self.assertEqual("NO_NATIVE_HOSTED_REQUIREMENT",self.assess(admission=dict(self.admission,
-                         why_en_insufficient="hosted required",workflow_selection_verified=True))["reason"])
+        self.assertEqual(
+            "NO_NATIVE_HOSTED_REQUIREMENT",
+            self.assess(admission=dict(self.admission, why_en_insufficient="hosted required", workflow_selection_verified=True))[
+                "reason"
+            ],
+        )
         self.legacy["checks"][0]["app_id"] = 15368
         for key in ("owner_ref", "admission_id"):
-            self.assertEqual("OWNER_NECESSITY_UNPROVEN", self.assess(admission=dict(self.admission, **{key:""}))["reason"])
+            self.assertEqual("OWNER_NECESSITY_UNPROVEN", self.assess(admission=dict(self.admission, **{key: ""}))["reason"])
         for necessity in ("en-sufficient", "extra-confidence"):
             self.assertFalse(self.assess(request=dict(self.request, necessity=necessity), reads=0)["allowed"])
 
     def test_broader_request_with_rebound_hash_still_needs_exact_owner_jobs(self):
-        request=dict(self.request,jobs=["Native contract", "Unnecessary suite"])
-        admission=dict(self.admission, request_sha256=checkpoint.digest(request))
-        self.assertEqual("WORKFLOW_EXCEEDS_REQUIRED_JOBS", self.assess(request=request,admission=admission)["reason"])
+        request = dict(self.request, jobs=["Native contract", "Unnecessary suite"])
+        admission = dict(self.admission, request_sha256=checkpoint.digest(request))
+        self.assertEqual("WORKFLOW_EXCEEDS_REQUIRED_JOBS", self.assess(request=request, admission=admission)["reason"])
 
     def test_missing_stale_future_or_unbounded_snapshot_is_not_authority(self):
-        for update in ({"observed_at":939}, {"observed_at":1001}, {"expires_at":1000}, {"expires_at":1301},
-                       {"expires_at":True}, {"observed_at":"1000"}):
+        for update in (
+            {"observed_at": 939},
+            {"observed_at": 1001},
+            {"expires_at": 1000},
+            {"expires_at": 1301},
+            {"expires_at": True},
+            {"observed_at": "1000"},
+        ):
             with self.subTest(update=update):
                 self.assertEqual("OWNER_ADMISSION_STALE", self.assess(admission=dict(self.admission, **update))["reason"])
 
     def test_existing_unknown_or_consumed_original_does_not_get_another_run(self):
         for state in ("UNKNOWN", "PENDING", "SUCCEEDED", "FAILED", None):
-            self.assertEqual("REUSE_OR_RECOVER_ORIGINAL", self.assess(admission=dict(self.admission,original_state=state))["reason"])
-        self.assertEqual("TASK_BUDGET_NOT_ADMITTED", self.assess(admission=dict(self.admission,claim_state="CONSUMED"))["reason"])
-        for sufficient in (True,None):
-            self.assertEqual("REUSE_OR_RECOVER_EVIDENCE",self.assess(admission=dict(self.admission,existing_evidence_sufficient=sufficient))["reason"])
+            self.assertEqual(
+                "REUSE_OR_RECOVER_ORIGINAL", self.assess(admission=dict(self.admission, original_state=state))["reason"]
+            )
+        self.assertEqual(
+            "TASK_BUDGET_NOT_ADMITTED", self.assess(admission=dict(self.admission, claim_state="CONSUMED"))["reason"]
+        )
+        for sufficient in (True, None):
+            self.assertEqual(
+                "REUSE_OR_RECOVER_EVIDENCE",
+                self.assess(admission=dict(self.admission, existing_evidence_sufficient=sufficient))["reason"],
+            )
 
     def test_native_task_budget_and_atomic_claim_bound_the_hard_maximum(self):
-        for update in ({"task_allowance_cents":7}, {"budget_available_cents":7}, {"reservation_cents":7},
-                       {"reservation_cents":9}, {"task_allowance_cents":True}, {"budget_current":False},
-                       {"budget_includes_outstanding":False}, {"claim_state":"UNKNOWN"}):
+        for update in (
+            {"task_allowance_cents": 7},
+            {"budget_available_cents": 7},
+            {"reservation_cents": 7},
+            {"reservation_cents": 9},
+            {"task_allowance_cents": True},
+            {"budget_current": False},
+            {"budget_includes_outstanding": False},
+            {"claim_state": "UNKNOWN"},
+        ):
             with self.subTest(update=update):
                 self.assertEqual("TASK_BUDGET_NOT_ADMITTED", self.assess(admission=dict(self.admission, **update))["reason"])
-        for task,reason in [(dict(self.task,no_paid_checks=True),"NO_PAID_CHECKS"),
-                            (dict(self.task,state="CLOSED"),"TASK_NOT_ACTIVE"),
-                            ({key:value for key,value in self.task.items() if key!="paid_allowance_cents"},"TASK_BUDGET_ZERO")]:
-            self.assertEqual(reason,self.assess(task=task,reads=0)["reason"])
+        for task, reason in [
+            (dict(self.task, no_paid_checks=True), "NO_PAID_CHECKS"),
+            (dict(self.task, state="CLOSED"), "TASK_NOT_ACTIVE"),
+            ({key: value for key, value in self.task.items() if key != "paid_allowance_cents"}, "TASK_BUDGET_ZERO"),
+        ]:
+            self.assertEqual(reason, self.assess(task=task, reads=0)["reason"])
 
     def test_bad_job_workflow_receipt_and_operation_fields_never_reach_owner(self):
-        for update in ({"jobs":[]},{"jobs":["Native contract","Native contract"]},{"jobs":[None]},
-                       {"workflow":"../release.yml"},{"workflow_sha256":"old"},
-                       {"local_receipt_sha256":"old"},{"operation_id":"bad id"}):
+        for update in (
+            {"jobs": []},
+            {"jobs": ["Native contract", "Native contract"]},
+            {"jobs": [None]},
+            {"workflow": "../release.yml"},
+            {"workflow_sha256": "old"},
+            {"local_receipt_sha256": "old"},
+            {"operation_id": "bad id"},
+        ):
             with self.subTest(update=update):
-                self.assertEqual("HOSTED_EVIDENCE_INVALID",self.assess(request=dict(self.request,**update),reads=0)["reason"])
-        request=dict(self.request)
-        for key in ("workflow","workflow_sha256","jobs","local_receipt_sha256","operation_id"):del request[key]
-        self.assertEqual("HOSTED_EVIDENCE_MISSING",self.assess(request=request,reads=0)["reason"])
+                self.assertEqual("HOSTED_EVIDENCE_INVALID", self.assess(request=dict(self.request, **update), reads=0)["reason"])
+        request = dict(self.request)
+        for key in ("workflow", "workflow_sha256", "jobs", "local_receipt_sha256", "operation_id"):
+            del request[key]
+        self.assertEqual("HOSTED_EVIDENCE_MISSING", self.assess(request=request, reads=0)["reason"])
 
     def test_effective_ruleset_also_establishes_native_necessity(self):
-        self.legacy = {"contexts":[],"checks":[]}
-        self.rules = [{"type":"required_status_checks","parameters":{
-            "required_status_checks":[{"context":"Native contract","integration_id":15368}]}}]
+        self.legacy = {"contexts": [], "checks": []}
+        self.rules = [
+            {
+                "type": "required_status_checks",
+                "parameters": {"required_status_checks": [{"context": "Native contract", "integration_id": 15368}]},
+            }
+        ]
         self.assertTrue(self.assess()["allowed"])
 
     def test_existing_GET_adapter_is_the_default_necessity_transport(self):
-        adapter=importlib.import_module(SCRIPT.parent.name+".programstart_actions_policy")
-        def read(method,route):
-            self.assertEqual("GET",method)
+        adapter = importlib.import_module(SCRIPT.parent.name + ".programstart_actions_policy")
+
+        def read(method, route):
+            self.assertEqual("GET", method)
             return self.get_api(route)
-        with patch.object(adapter,"github_api",side_effect=read) as api:
-            result=checkpoint.verify_hosted_necessity(self.local.root,"profile.json","source",
-                                                       self.local.base,self.request,now=1000)
-        self.assertEqual("NATIVE_ACTIONS_APP_REQUIRED_CHECK",result["basis"])
-        self.assertGreaterEqual(api.call_count,8)
+
+        with patch.object(adapter, "github_api", side_effect=read) as api:
+            result = checkpoint.verify_hosted_necessity(
+                self.local.root, "profile.json", "source", self.local.base, self.request, now=1000
+            )
+        self.assertEqual("NATIVE_ACTIONS_APP_REQUIRED_CHECK", result["basis"])
+        self.assertGreaterEqual(api.call_count, 8)
 
     def test_rules_missing_unbound_or_unavailable_cannot_be_replaced_by_a_reason(self):
-        for producer in (None,6436167,True):
-            self.legacy["checks"][0]["app_id"]=producer
-            self.assertEqual("NO_NATIVE_HOSTED_REQUIREMENT",self.assess()["reason"])
-        self.legacy["checks"][0]["app_id"]=15368
-        self.assertEqual("NECESSITY_EVIDENCE_UNKNOWN",self.assess(api_get=Mock(side_effect=PermissionError("rules unavailable")))["reason"])
+        for producer in (None, 6436167, True):
+            self.legacy["checks"][0]["app_id"] = producer
+            self.assertEqual("NO_NATIVE_HOSTED_REQUIREMENT", self.assess()["reason"])
+        self.legacy["checks"][0]["app_id"] = 15368
+        self.assertEqual(
+            "NECESSITY_EVIDENCE_UNKNOWN", self.assess(api_get=Mock(side_effect=PermissionError("rules unavailable")))["reason"]
+        )
 
     def test_actual_receipt_outcome_and_log_integrity_are_consumed(self):
-        record=json.loads(self.receipt_path.read_text());record["result"]="PRODUCT_ACCEPTED"
+        record = json.loads(self.receipt_path.read_text())
+        record["result"] = "PRODUCT_ACCEPTED"
         self.receipt_path.write_text(json.dumps(record))
-        self.request["local_receipt_sha256"]=hashlib.sha256(self.receipt_path.read_bytes()).hexdigest()
-        self.admission["request_sha256"]=checkpoint.digest(self.request)
+        self.request["local_receipt_sha256"] = hashlib.sha256(self.receipt_path.read_bytes()).hexdigest()
+        self.admission["request_sha256"] = checkpoint.digest(self.request)
         self.assertFalse(self.assess()["allowed"])
-        record["result"]="LOCAL_QUALIFIED";self.receipt_path.write_text(json.dumps(record))
-        self.request["local_receipt_sha256"]=hashlib.sha256(self.receipt_path.read_bytes()).hexdigest()
-        self.admission["request_sha256"]=checkpoint.digest(self.request)
-        log=checkpoint.safe_file(checkpoint.metadata(self.local.root),record["gates"][0]["log"])
+        record["result"] = "LOCAL_QUALIFIED"
+        self.receipt_path.write_text(json.dumps(record))
+        self.request["local_receipt_sha256"] = hashlib.sha256(self.receipt_path.read_bytes()).hexdigest()
+        self.admission["request_sha256"] = checkpoint.digest(self.request)
+        log = checkpoint.safe_file(checkpoint.metadata(self.local.root), record["gates"][0]["log"])
         log.write_text("tampered output")
         self.assertFalse(self.assess()["allowed"])
 
     def test_missing_receipt_or_changed_accepted_profile_holds(self):
         self.receipt_path.unlink()
-        self.assertEqual("NECESSITY_EVIDENCE_UNKNOWN",self.assess()["reason"])
-        self.local.config["profiles"]["source"]["gates"]=[];self.local.write_config()
-        self.assertEqual("LOCAL_POLICY_CHANGED",self.assess()["reason"])
+        self.assertEqual("NECESSITY_EVIDENCE_UNKNOWN", self.assess()["reason"])
+        self.local.config["profiles"]["source"]["gates"] = []
+        self.local.write_config()
+        self.assertEqual("LOCAL_POLICY_CHANGED", self.assess()["reason"])
 
     def test_native_existing_run_history_overrides_no_existing_evidence_assertion(self):
-        self.runs=[{"id":100,"head_sha":self.task["candidate_sha"],"status":"completed","conclusion":"success"}]
-        self.assertEqual("EXISTING_HOSTED_EVIDENCE_SUFFICIENT",self.assess()["reason"])
-        self.runs[0]["status"]="in_progress"
-        self.assertEqual("REUSE_OR_RECOVER_EXISTING_RUN",self.assess()["reason"])
-        self.runs=[{"id":1,"head_sha":"f"*40}]*100
-        self.assertEqual("HOSTED_HISTORY_INCOMPLETE",self.assess()["reason"])
+        self.runs = [{"id": 100, "head_sha": self.task["candidate_sha"], "status": "completed", "conclusion": "success"}]
+        self.assertEqual("EXISTING_HOSTED_EVIDENCE_SUFFICIENT", self.assess()["reason"])
+        self.runs[0]["status"] = "in_progress"
+        self.assertEqual("REUSE_OR_RECOVER_EXISTING_RUN", self.assess()["reason"])
+        self.runs = [{"id": 1, "head_sha": "f" * 40}] * 100
+        self.assertEqual("HOSTED_HISTORY_INCOMPLETE", self.assess()["reason"])
 
     def test_native_policy_changes_are_detected_without_a_source_change(self):
-        count=0
+        count = 0
+
         def changing(route):
             nonlocal count
-            result=self.get_api(route)
-            if route.endswith('/protection/required_status_checks'):
-                count+=1
-                if count>1:result["checks"] = []
+            result = self.get_api(route)
+            if route.endswith("/protection/required_status_checks"):
+                count += 1
+                if count > 1:
+                    result["checks"] = []
             return result
-        self.assertEqual("NECESSITY_INPUT_CHANGED",self.assess(api_get=changing)["reason"])
+
+        self.assertEqual("NECESSITY_INPUT_CHANGED", self.assess(api_get=changing)["reason"])
 
     def test_actual_yaml_cannot_hide_extra_jobs_holds_matrices_or_cycles(self):
-        original=self.workflow
-        variants=[(original.replace("    name: Native contract", "    if: false\n    name: Native contract"),"REQUIRED_JOB_HELD_OR_MISSING"),
-                  (original.replace("windows-latest","self-hosted"),"WORKFLOW_SELECTION_UNSUPPORTED"),
-                  (original+"  extra:\n    name: Unnecessary suite\n    runs-on: ubuntu-latest\n    steps: []\n","WORKFLOW_EXCEEDS_REQUIRED_JOBS"),
-                  (original.replace("    name: Native contract","    strategy: {matrix: {os: [windows-latest]}}\n    name: Native contract"),"WORKFLOW_SELECTION_UNSUPPORTED"),
-                  (original.replace("    name: Native contract","    needs: native\n    name: Native contract"),"WORKFLOW_DEPENDENCY_INVALID")]
-        for workflow,reason in variants:
+        original = self.workflow
+        variants = [
+            (
+                original.replace("    name: Native contract", "    if: false\n    name: Native contract"),
+                "REQUIRED_JOB_HELD_OR_MISSING",
+            ),
+            (original.replace("windows-latest", "self-hosted"), "WORKFLOW_SELECTION_UNSUPPORTED"),
+            (
+                original + "  extra:\n    name: Unnecessary suite\n    runs-on: ubuntu-latest\n    steps: []\n",
+                "WORKFLOW_EXCEEDS_REQUIRED_JOBS",
+            ),
+            (
+                original.replace(
+                    "    name: Native contract", "    strategy: {matrix: {os: [windows-latest]}}\n    name: Native contract"
+                ),
+                "WORKFLOW_SELECTION_UNSUPPORTED",
+            ),
+            (
+                original.replace("    name: Native contract", "    needs: native\n    name: Native contract"),
+                "WORKFLOW_DEPENDENCY_INVALID",
+            ),
+        ]
+        for workflow, reason in variants:
             with self.subTest(reason=reason):
                 self.prepare_local(workflow)
-                self.assertEqual(reason,self.assess()["reason"])
+                self.assertEqual(reason, self.assess()["reason"])
 
     def test_actual_required_dependency_closure_is_allowed(self):
-        self.prepare_local(self.workflow.replace("    name: Native contract","    needs: admission\n    name: Native contract")+
-                           "  admission:\n    name: Batch admission\n    runs-on: ubuntu-latest\n    steps: []\n")
-        self.request["jobs"]=["Batch admission","Native contract"]
-        self.admission["request_sha256"]=checkpoint.digest(self.request)
+        self.prepare_local(
+            self.workflow.replace("    name: Native contract", "    needs: admission\n    name: Native contract")
+            + "  admission:\n    name: Batch admission\n    runs-on: ubuntu-latest\n    steps: []\n"
+        )
+        self.request["jobs"] = ["Batch admission", "Native contract"]
+        self.admission["request_sha256"] = checkpoint.digest(self.request)
         self.assertTrue(self.assess()["allowed"])
 
 

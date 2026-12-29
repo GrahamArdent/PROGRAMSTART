@@ -868,6 +868,167 @@ class SelectiveHostedTests(unittest.TestCase):
         self.admission["request_sha256"] = checkpoint.digest(self.request)
         self.assertTrue(self.assess()["allowed"])
 
+    def verify_call(self, request=None, api_get=None):
+        return checkpoint.verify_hosted_necessity(
+            self.local.root,
+            "profile.json",
+            "source",
+            self.local.base,
+            self.request if request is None else request,
+            api_get=self.get_api if api_get is None else api_get,
+            now=1000,
+        )
+
+    def test_foreign_candidate_or_receipt_cannot_reuse_local_proof(self):
+        for update in ({"repository": "foreign/project"}, {"candidate_sha": "f" * 40}):
+            with self.subTest(update=update), self.assertRaisesRegex(checkpoint.Hold, "LOCAL_EVIDENCE_BINDING_MISMATCH"):
+                self.verify_call(request=dict(self.request, **update))
+        with self.assertRaisesRegex(checkpoint.Hold, "LOCAL_RECEIPT_DIGEST_MISMATCH"):
+            self.verify_call(request=dict(self.request, local_receipt_sha256="d" * 64))
+
+    def test_native_identity_source_and_base_mismatches_hold(self):
+        cases = [
+            ("repos/fixture/project", {"full_name": "wrong/repo"}, "NATIVE_REPOSITORY_MISMATCH"),
+            ("repos/fixture/project/branches/main", {"commit": {"sha": "f" * 40}}, "ACCEPTED_BASE_CHANGED"),
+            ("apps/github-actions", {"slug": "other-app"}, "NATIVE_RULES_UNKNOWN"),
+            (
+                "repos/fixture/project/contents/.github/workflows/contract.yml?ref=" + self.local.base,
+                {"encoding": "utf-8"},
+                "WORKFLOW_SOURCE_UNKNOWN",
+            ),
+            (
+                "repos/fixture/project/contents/.github/workflows/contract.yml?ref=" + self.local.base,
+                {"content": base64.b64encode(b"changed workflow").decode()},
+                "WORKFLOW_SOURCE_MISMATCH",
+            ),
+        ]
+        for route, update, reason in cases:
+
+            def changed(path):
+                value = self.get_api(path)
+                if path == route:
+                    value.update(update)
+                return value
+
+            with self.subTest(reason=reason), self.assertRaisesRegex(checkpoint.Hold, reason):
+                self.verify_call(api_get=changed)
+
+    def test_non_ci_rules_are_ignored_and_workflow_rules_hold(self):
+        self.rules = [{"type": "required_pull_request"}]
+        self.assertEqual("NATIVE_ACTIONS_APP_REQUIRED_CHECK", self.verify_call()["basis"])
+        self.rules = [{"type": "required_workflows"}]
+        with self.assertRaisesRegex(checkpoint.Hold, "NATIVE_WORKFLOW_RULE_UNSUPPORTED"):
+            self.verify_call()
+
+    def test_nonmanual_and_nonrequired_workflows_hold(self):
+        self.prepare_local(self.workflow.replace("workflow_dispatch:", "push:"))
+        with self.assertRaisesRegex(checkpoint.Hold, "WORKFLOW_SELECTION_UNSUPPORTED"):
+            self.verify_call()
+        self.prepare_local()
+        self.legacy["checks"][0]["context"] = "Other native requirement"
+        with self.assertRaisesRegex(checkpoint.Hold, "WORKFLOW_NOT_REQUIRED"):
+            self.verify_call()
+
+    def test_shared_required_dependencies_run_only_once(self):
+        self.prepare_local(
+            self.workflow.replace("    name: Native contract", "    needs: admission\n    name: Native contract")
+            + "  other:\n    name: Other contract\n    needs: admission\n    runs-on: windows-latest\n    steps: []\n"
+            + "  admission:\n    name: Batch admission\n    runs-on: ubuntu-latest\n    steps: []\n"
+        )
+        self.legacy["checks"].append({"context": "Other contract", "app_id": 15368})
+        self.request["jobs"] = ["Batch admission", "Native contract", "Other contract"]
+        self.assertEqual(self.request["jobs"], self.verify_call()["required_jobs"])
+
+    def test_malformed_history_and_success_with_skipped_jobs_never_authorize(self):
+        self.runs = [{"id": None, "head_sha": self.task["candidate_sha"]}]
+        with self.assertRaisesRegex(checkpoint.Hold, "HOSTED_HISTORY_UNKNOWN"):
+            self.verify_call()
+        self.runs = []
+
+        def malformed(route):
+            if "/runs?" in route:
+                return {"workflow_runs": None}
+            return self.get_api(route)
+
+        with self.assertRaisesRegex(checkpoint.Hold, "HOSTED_HISTORY_UNKNOWN"):
+            self.verify_call(api_get=malformed)
+        self.runs = [{"id": 100, "head_sha": self.task["candidate_sha"], "status": "completed", "conclusion": "success"}]
+
+        def skipped(route):
+            result = self.get_api(route)
+            if "/jobs?" in route:
+                result["jobs"][0]["conclusion"] = "skipped"
+            return result
+
+        with self.assertRaisesRegex(checkpoint.Hold, "REUSE_OR_RECOVER_EXISTING_RUN"):
+            self.verify_call(api_get=skipped)
+
+    def test_direct_script_import_fallback_and_empty_native_response(self):
+        adapter = importlib.import_module(SCRIPT.parent.name + ".programstart_actions_policy")
+        checker = importlib.import_module(SCRIPT.parent.name + ".programstart_ci_workflow_holds")
+        with (
+            patch.dict(sys.modules, {"programstart_actions_policy": adapter, "programstart_ci_workflow_holds": checker}),
+            patch.object(checkpoint, "__package__", ""),
+        ):
+            with patch.object(adapter, "github_api", side_effect=lambda method, route: self.get_api(route)):
+                self.assertEqual(
+                    "NATIVE_ACTIONS_APP_REQUIRED_CHECK",
+                    checkpoint.verify_hosted_necessity(
+                        self.local.root, "profile.json", "source", self.local.base, self.request, now=1000
+                    )["basis"],
+                )
+            with (
+                patch.object(adapter, "github_api", return_value=None),
+                self.assertRaisesRegex(checkpoint.Hold, "NECESSITY_EVIDENCE_UNKNOWN"),
+            ):
+                checkpoint.verify_hosted_necessity(
+                    self.local.root, "profile.json", "source", self.local.base, self.request, now=1000
+                )
+
+    def direct_assess(self, **overrides):
+        arguments: dict[str, Any] = dict(
+            admission_reader=Mock(return_value=self.admission),
+            now=1000,
+            root=self.local.root,
+            config="profile.json",
+            profile="source",
+            base=self.local.base,
+            api_get=self.get_api,
+        )
+        arguments.update(overrides)
+        return checkpoint.assess_hosted(json.dumps(self.task), json.dumps(self.request), **arguments)
+
+    def test_missing_proof_context_and_preflight_regression_hold(self):
+        self.assertEqual("NECESSITY_EVIDENCE_MISSING", self.direct_assess(root=None)["reason"])
+        self.assertEqual("NECESSITY_EVIDENCE_MISSING", self.direct_assess(base=None)["reason"])
+        self.assertEqual("NECESSITY_EVIDENCE_MISSING", self.direct_assess(config=None)["reason"])
+        # A broken preflight must not turn non-string caller input into authority.
+        with patch.object(checkpoint, "dispatch_guard", return_value="HOSTED_ADMISSION_NOT_IMPLEMENTED"):
+            result = checkpoint.assess_hosted(None, None, admission_reader=Mock(return_value=self.admission))
+        self.assertEqual("TASK_SCOPE_MISSING_OR_INVALID", result["reason"])
+
+    def test_default_adjacent_profile_is_bound_to_actual_accepted_bytes(self):
+        folder = self.local.root / "scripts"
+        folder.mkdir()
+        (folder / "ci-checkpoint.json").write_bytes((self.local.root / "profile.json").read_bytes())
+        self.local.commit()
+        self.local.base = self.local.git("rev-parse", "HEAD")
+        (self.local.root / "change.txt").write_text("new default-profile candidate\n")
+        self.local.commit()
+        record, _ = checkpoint.qualify(
+            self.local.root, "scripts/ci-checkpoint.json", "source", self.local.base, "batch-default", "Default profile test"
+        )
+        record["qualified_at"] = 1000
+        path = checkpoint.receipt_path(self.local.root, record["identity"])
+        checkpoint.atomic_json(path, record)
+        self.task["candidate_sha"] = self.local.git("rev-parse", "HEAD")
+        self.request["candidate_sha"] = self.task["candidate_sha"]
+        self.request["local_receipt_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.admission["task_sha256"] = checkpoint.digest(self.task)
+        self.admission["request_sha256"] = checkpoint.digest(self.request)
+        with patch.object(checkpoint, "__file__", str(folder / "programstart_ci_checkpoint.py")):
+            self.assertTrue(self.direct_assess(config=None)["allowed"])
+
 
 class WorkflowHoldTests(unittest.TestCase):
     def test_real_yaml_hold_and_adverse_controls(self):
